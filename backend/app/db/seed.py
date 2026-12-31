@@ -13,7 +13,7 @@ def seed_initial_data(db: Session) -> None:
     admin_user = os.getenv("SEED_ADMIN_USERNAME", "admin")
     admin_email = os.getenv("SEED_ADMIN_EMAIL", "admin@opspilot.local")
     admin_pass = os.getenv("SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(16)
-    existing = db.execute(select(User).where((User.username == admin_user) | (User.email == admin_email))).scalar_one_or_none()
+    existing = db.execute(select(User).where((User.username == admin_user) | (User.email == admin_email))).scalars().first()
     if not existing:
         db.add(User(email=admin_email, username=admin_user, password_hash=get_password_hash(admin_pass), role="admin", is_active=True))
         db.commit()
