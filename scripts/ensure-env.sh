@@ -20,6 +20,10 @@ if ! grep -q '^ALERT_WEBHOOK_TOKEN=.' .env; then
   printf '\nALERT_WEBHOOK_TOKEN=%s\n' "$(random)" >> .env
   echo "[env] Added ALERT_WEBHOOK_TOKEN to .env."
 fi
+if ! grep -q '^OAUTH_' .env; then
+  { echo; sed -n '/^# Social login/,/^OAUTH_MICROSOFT_TENANT/p' .env.example; } >> .env
+  echo "[env] Added empty social login settings to .env."
+fi
 if grep -q '^SECRET_KEY=change-me' .env; then
   echo "[env] WARNING: SECRET_KEY in .env is still the example value; anyone could forge logins." >&2
 fi

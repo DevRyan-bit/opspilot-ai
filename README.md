@@ -6,7 +6,7 @@
 
 ## Features
 - **Dashboard**: Applications, deployment success/failure/rate, pipeline activity, incidents, security summaries, and infrastructure integration status (real backend data; demo/disconnected states clearly labeled).
-- **Auth & Admin**: Registration/login, JWT access/refresh tokens, Argon2 password hashing, RBAC (admin/developer), user/activity views, protected APIs.
+- **Auth & Admin**: Registration/login, optional sign-in with Google, GitHub, Bitbucket and Microsoft (`docs/social-login.md`), JWT access/refresh tokens, Argon2 password hashing, RBAC (admin/developer), user/activity views, protected APIs.
 - **CI/CD**: Pipeline/run tracking APIs and UI, GitHub Actions + GitLab CI configs for lint/test/build/scan/deploy/verify stages, deployment and rollback records. CI checks block on failure.
 - **Monitoring & Observability**: Prometheus, Blackbox Exporter, Grafana, Alertmanager, Loki, Alloy, Node Exporter and cAdvisor. The UI shows live service health from Prometheus.
 - **DevSecOps**: Trivy, Gitleaks, Bandit, dependency audit integration/configs; scan ingestion and Security Center UI.

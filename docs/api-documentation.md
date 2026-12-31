@@ -6,6 +6,7 @@ OpenAPI: `/docs` (Swagger UI), `/openapi.json`
 ## Planned Endpoint Groups
 - `GET /health`, `GET /api/v1/ready` - service health/readiness
 - `/api/v1/auth/*` - register, login, refresh, logout, me (JWT)
+- `/api/v1/auth/oauth/*` - sign in with Google, GitHub, Bitbucket or Microsoft
 - `/api/v1/users/*`, `/api/v1/admin/*` - user management, roles, activity logs (RBAC)
 - `/api/v1/applications/*` - managed applications/environments
 - `/api/v1/pipelines/*`, `/api/v1/deployments/*` - runs, stages, logs, history, rollback

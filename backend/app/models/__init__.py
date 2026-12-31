@@ -4,6 +4,7 @@ from app.models.models import (  # noqa: F401
     Deployment,
     HealthCheck,
     Incident,
+    OAuthIdentity,
     Pipeline,
     PipelineRun,
     SecurityScan,

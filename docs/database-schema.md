@@ -4,6 +4,7 @@ Implemented via SQLAlchemy models and Alembic migrations in `backend/` (Phase 2)
 
 ## Core Entities
 - **users**: id, email, username, password_hash, role, is_active, created_at, last_login_at
+- **oauth_identities**: id, user_id, provider, subject (the provider's permanent account ID), created_at
 - **user_activity_logs**: id, user_id, action, resource_type, resource_id, metadata, ip, created_at
 - **applications**: id, name, repo_url, description, owner_id, created_at
 - **environments**: id, application_id, name (dev/test/prod-local), config, created_at

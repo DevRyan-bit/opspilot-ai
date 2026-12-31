@@ -45,6 +45,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports: [{ name: http, containerPort: 8000 }]
           env: *env
+          {{- with .Values.backend.envSecret }}
+          envFrom: [{ secretRef: { name: {{ . }} } }]
+          {{- end }}
           lifecycle: { preStop: { sleep: { seconds: 5 } } } # keep serving until traffic has moved away
           readinessProbe:
             httpGet: { path: /api/v1/ready, port: http }

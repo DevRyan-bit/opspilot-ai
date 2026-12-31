@@ -25,12 +25,11 @@ def get_password_hash(password: str) -> str:
 DUMMY_HASH = get_password_hash("not-a-real-password")
 
 
-def create_token(subject: str, token_type: str, extra: dict[str, Any] | None = None) -> str:
+def create_token(subject: str, token_type: str, extra: dict[str, Any] | None = None, lifetime: timedelta | None = None) -> str:
     now = datetime.now(UTC)
-    if token_type == "access":  # noqa: S105 - token kind, not a credential
-        lifetime = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    else:
-        lifetime = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    if lifetime is None:
+        is_access = token_type == "access"  # noqa: S105 - token kind, not a credential
+        lifetime = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES) if is_access else timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     payload = {"sub": subject, "type": token_type, "iat": now, "exp": now + lifetime, **(extra or {})}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 

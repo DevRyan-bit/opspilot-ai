@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import { SocialLogin } from "../components/SocialLogin";
 
 export function Login() {
   const { login } = useAuth();
@@ -26,6 +27,7 @@ export function Login() {
         <div><label className="label">Username</label><input className="input" value={username} onChange={e=>setUsername(e.target.value)} required /></div>
         <div><label className="label">Password</label><input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} required /></div>
         <button className="btn-primary w-full" disabled={loading}>{loading ? "Signing in..." : "Sign in"}</button>
+        <SocialLogin />
         <p className="text-sm text-gray-400">No account? <Link to="/register" className="text-blue-400">Register</Link></p>
       </form>
     </div>

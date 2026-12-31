@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./auth";
 import { Layout } from "./Layout";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { OAuthComplete } from "./pages/OAuthComplete";
 import { Dashboard } from "./pages/Dashboard";
 import { Applications } from "./pages/Applications";
 import { Deployments } from "./pages/Deployments";
@@ -29,6 +30,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/oauth/complete" element={<OAuthComplete />} />
       <Route path="/" element={<Protected><Layout /></Protected>}>
         <Route index element={<Dashboard />} />
         <Route path="applications" element={<Applications />} />

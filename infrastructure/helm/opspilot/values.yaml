@@ -10,6 +10,7 @@ existingSecret: ""
 
 backend:
   replicas: 1
+  envSecret: "" # optional existing Secret loaded as environment variables, e.g. OAUTH_* for social login
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 512Mi }
@@ -48,5 +49,5 @@ redis:
     requests: { cpu: 10m, memory: 16Mi }
     limits: { memory: 128Mi }
 
-# Extra backend environment, e.g. PROMETHEUS_URL, LOKI_URL, ALERTMANAGER_URL for a monitoring stack in the cluster.
+# Extra backend environment, e.g. PUBLIC_URL (the site's address, for social login) or PROMETHEUS_URL, LOKI_URL, ALERTMANAGER_URL for a monitoring stack in the cluster.
 backendEnv: {}

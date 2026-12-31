@@ -1,8 +1,10 @@
+import { ConnectedAccounts } from "../components/SocialLogin";
 import { Page } from "../components/ui";
 
 export function SettingsPage() {
   return (
     <Page title="Settings">
+      <ConnectedAccounts />
       <div className="card space-y-3 text-sm text-gray-300">
         <h2 className="font-semibold text-white">Environment Configuration</h2>
         <p>Configuration is managed via environment variables. Copy <code>.env.example</code> to <code>.env</code> and adjust values for your environment. Never commit real credentials.</p>

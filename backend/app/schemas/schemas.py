@@ -39,6 +39,15 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class OAuthProviderOut(BaseModel):
+    id: str
+    name: str
+
+
+class OAuthStart(BaseModel):
+    url: str
+
+
 # User
 class UserBase(BaseModel):
     email: EmailStr

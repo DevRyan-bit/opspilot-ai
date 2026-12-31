@@ -7,5 +7,6 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 5173,
+    proxy: { "/api": "http://localhost:8000" }, // sign-in providers send the browser back to this origin
   },
 });

@@ -44,9 +44,13 @@ def _login(db: Session, request: Request, username: str, password: str) -> Token
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
     login_limiter.reset(key)
+    return issue_tokens(db, user, ip)
+
+
+def issue_tokens(db: Session, user: User, ip: str, provider: str | None = None) -> Token:
     user.last_login_at = datetime.now(UTC)
     db.commit()
-    log_activity(db, user.id, "auth.login", "user", user.id, ip=ip)
+    log_activity(db, user.id, "auth.login", "user", user.id, details={"provider": provider} if provider else None, ip=ip)
     return Token(
         access_token=create_token(str(user.id), "access", extra={"role": user.role}),
         refresh_token=create_token(str(user.id), "refresh", extra={"role": user.role}),

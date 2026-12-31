@@ -7,6 +7,7 @@ type AuthCtx = {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  completeOAuth: () => Promise<void>;
   register: (email: string, username: string, password: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
@@ -35,11 +36,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { refresh(); }, []);
 
-  async function login(username: string, password: string) {
-    const t = await api.post<{ access_token: string; refresh_token: string }>("/auth/login", { username, password });
+  type Tokens = { access_token: string; refresh_token: string };
+
+  async function store(t: Tokens) {
     localStorage.setItem("access_token", t.access_token);
     localStorage.setItem("refresh_token", t.refresh_token);
     await refresh();
+  }
+
+  async function login(username: string, password: string) {
+    await store(await api.post<Tokens>("/auth/login", { username, password }));
+  }
+
+  async function completeOAuth() {
+    await store(await api.post<Tokens>("/auth/oauth/complete"));
   }
 
   async function register(email: string, username: string, password: string) {
@@ -53,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }
 
-  return <Ctx.Provider value={{ user, loading, login, register, logout, refresh }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, completeOAuth, register, logout, refresh }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() { return useContext(Ctx); }

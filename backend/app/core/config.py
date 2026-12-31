@@ -32,6 +32,20 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILURES: int = 10
     LOGIN_WINDOW_SECONDS: int = 300
 
+    # Where users open the site. Sign-in providers send users back to PUBLIC_URL/api/v1/auth/oauth/<provider>/callback.
+    PUBLIC_URL: str = "http://localhost:5173"
+    # A provider is offered once both of its values are set. See docs/social-login.md.
+    OAUTH_GOOGLE_CLIENT_ID: str = ""
+    OAUTH_GOOGLE_CLIENT_SECRET: str = ""
+    OAUTH_GITHUB_CLIENT_ID: str = ""
+    OAUTH_GITHUB_CLIENT_SECRET: str = ""
+    OAUTH_BITBUCKET_CLIENT_ID: str = ""
+    OAUTH_BITBUCKET_CLIENT_SECRET: str = ""
+    OAUTH_MICROSOFT_CLIENT_ID: str = ""
+    OAUTH_MICROSOFT_CLIENT_SECRET: str = ""
+    # "common" accepts Outlook.com and work accounts; use a tenant ID to allow one organisation only.
+    OAUTH_MICROSOFT_TENANT: str = "common"
+
     AI_ENGINE_URL: str = "http://ai-engine:8100"
     AI_ENGINE_TIMEOUT: float = 70.0
     PROMETHEUS_URL: str = "http://prometheus:9090"
