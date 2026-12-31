@@ -2,13 +2,13 @@
 import sys
 import time
 
-from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 
+from alembic import command
 from app.db.session import engine
 
 LOCK_ID = 7203114
