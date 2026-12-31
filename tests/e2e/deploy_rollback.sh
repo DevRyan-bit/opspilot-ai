@@ -32,7 +32,10 @@ kind create cluster --name "$CLUSTER" --config tests/e2e/kind.yaml --wait 90s --
 images=(postgres:16-alpine redis:8.8-alpine)
 for i in "${images[@]}"; do docker image inspect "$i" >/dev/null 2>&1 || docker pull -q "$i"; done
 for s in $SERVICES; do for t in v1 v2; do docker tag "opspilot-$s:$SOURCE_TAG" "opspilot-$s:$t"; images+=("opspilot-$s:$t"); done; done
-kind load docker-image --name "$CLUSTER" "${images[@]}" >/dev/null 2>&1
+# Not "kind load docker-image": with Docker 29 it fails on images whose other platforms were not downloaded.
+docker save --platform "linux/$(docker version --format '{{.Server.Arch}}')" -o "$work/images.tar" "${images[@]}"
+kind load image-archive --name "$CLUSTER" "$work/images.tar"
+rm "$work/images.tar"
 echo "ok: cluster ready"
 
 echo "--- release v1"

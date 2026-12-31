@@ -36,7 +36,8 @@ Try it locally (needs `kind`, `kubectl` and `helm`):
 ```bash
 docker compose build
 kind create cluster --name opspilot
-for s in backend frontend ai-engine sample-app; do kind load docker-image --name opspilot opspilot-$s:local; done
+docker save --platform linux/amd64 -o images.tar opspilot-{backend,frontend,ai-engine,sample-app}:local   # linux/arm64 on ARM
+kind load image-archive --name opspilot images.tar && rm images.tar
 IMAGE_TAG=local ./scripts/deploy.sh
 kubectl port-forward -n opspilot svc/opspilot-frontend 8080:80   # http://localhost:8080
 ```
