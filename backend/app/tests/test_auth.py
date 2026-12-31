@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from app.db.seed import seed_initial_data
+
 
 def test_health(client: TestClient):
     r = client.get("/health")
@@ -36,3 +38,13 @@ def test_register_with_details_of_two_existing_users(client: TestClient):
     response = register("second", "first")
     assert response.status_code == 400
     assert "already exists" in response.json()["detail"]
+
+
+def test_seeded_admin_can_sign_in(client: TestClient, db, monkeypatch):
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "password-123")
+    seed_initial_data(db)
+    seed_initial_data(db)
+    token = client.post("/api/v1/auth/login", json={"username": "admin", "password": "password-123"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/auth/me", headers=headers).json()["role"] == "admin"
+    assert len(client.get("/api/v1/users", headers=headers).json()) == 1

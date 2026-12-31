@@ -70,7 +70,7 @@ class UserUpdate(BaseModel):
 
 class UserOut(BaseModel):
     id: UUID
-    email: EmailStr
+    email: str  # validated on input; the seeded admin has a .local address, which EmailStr rejects
     username: str
     role: str
     is_active: bool
