@@ -44,6 +44,7 @@ wait_for "all services healthy in Prometheus" 90 \
   "[ \"\$(get /monitoring/summary | field \"d['infrastructure']['status']\")\" = ok ]"
 wait_for "Prometheus, Loki and Alertmanager reachable" 60 "[ \"\$(get /monitoring/health | field \"d['status']\")\" = ok ]"
 
+wait_for "Grafana ready" 90 "curl -fsS http://127.0.0.1:3000/api/health"
 echo "--- breaking sample-app"
 FAIL_MODE=true docker compose up -d --no-deps sample-app
 wait_for "incident opened from alert" 120 "incident \"['id']\""
