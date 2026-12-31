@@ -125,3 +125,4 @@ Reproducible workflow (start platform → register → add sample app → CI/CD 
 
 ## License
 MIT — see `LICENSE`.
+# opspilot-ai
