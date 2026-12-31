@@ -61,6 +61,14 @@ kubectl create secret generic cloudflare-tunnel -n opspilot --from-literal=token
 ```
 Deploy with `--set tunnel.enabled=true --set backendEnv.PUBLIC_URL=https://<hostname>`. Then, in Cloudflare, open the tunnel and add a *Published application* route from that hostname to `http://opspilot-frontend.opspilot.svc.cluster.local:80`.
 
+## Public address without a domain
+A Cloudflare Worker can publish the Docker Compose stack on a free `workers.dev` address. The site is online only while that computer and its tunnel are running.
+
+1. In `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, and `PUBLIC_URL` and `BACKEND_CORS_ORIGINS` to the Worker's `https://` address. Then run `docker compose up -d --build`.
+2. Run a Cloudflare Tunnel on the same computer. It needs no routes.
+3. Under *Workers VPC*, create an HTTP service for that tunnel with host `127.0.0.1` and HTTP port `5173`.
+4. Deploy `infrastructure/cloudflare/worker.js` with that service bound as `APP`.
+
 ## Backups
 PostgreSQL is dumped once a day to a separate volume, and the newest 7 are kept. This protects against mistakes and bad migrations, **not** against losing the server, so copy them elsewhere regularly:
 ```bash

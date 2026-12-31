@@ -41,7 +41,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}/opspilot-$SERVICE:$SHA"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/opspilot-$SERVICE:$SHA"
           docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" "./$SERVICE"
           # GitHub can refuse the first push of a new package with "denied", then accept the same push.
           for attempt in 1 2 3; do
@@ -70,7 +70,7 @@ jobs:
           install -m 600 /dev/null "$RUNNER_TEMP/kubeconfig"
           printf '%s' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/kubeconfig"
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
-          IMAGE_TAG="$SHA" IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY,,}" \
+          IMAGE_TAG="$SHA" IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" \
             ./scripts/deploy.sh --set 'image.pullSecrets[0].name=ghcr'
         env:
           KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
