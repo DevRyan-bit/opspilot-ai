@@ -26,3 +26,13 @@ def test_register_login_me(client: TestClient):
 def test_protected_requires_auth(client: TestClient):
     r = client.get("/api/v1/applications")
     assert r.status_code == 401
+
+
+def test_register_with_details_of_two_existing_users(client: TestClient):
+    def register(name, email):
+        return client.post("/api/v1/auth/register", json={"email": f"{email}@example.com", "username": name, "password": "password-123"})
+
+    assert register("first", "first").status_code == register("second", "second").status_code == 201
+    response = register("second", "first")
+    assert response.status_code == 400
+    assert "already exists" in response.json()["detail"]

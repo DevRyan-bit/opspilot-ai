@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, log_activity
@@ -14,19 +15,24 @@ from app.models.models import User
 from app.schemas.schemas import LoginRequest, RefreshRequest, RegisterRequest, Token, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+ALREADY_EXISTS = "User with email or username already exists"
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
-    existing = db.execute(select(User).where((User.email == payload.email) | (User.username == payload.username))).scalar_one_or_none()
-    if existing:
-        raise HTTPException(status_code=400, detail="User with email or username already exists")
+    # The email and the username can each belong to a different user, so there may be two matches.
+    if db.execute(select(User.id).where((User.email == payload.email) | (User.username == payload.username))).first():
+        raise HTTPException(status_code=400, detail=ALREADY_EXISTS)
     # First user becomes admin for bootstrap convenience in local setup
     user_count = db.query(User).count()
     role = "admin" if user_count == 0 else "developer"
     user = User(email=payload.email, username=payload.username, password_hash=get_password_hash(payload.password), role=role)
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:  # the same details were registered a moment ago, e.g. by a double click
+        db.rollback()
+        raise HTTPException(status_code=400, detail=ALREADY_EXISTS) from exc
     db.refresh(user)
     log_activity(db, user.id, "auth.register", "user", user.id, ip=request.client.host if request.client else None)
     return user
