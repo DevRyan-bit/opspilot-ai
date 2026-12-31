@@ -27,6 +27,7 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         service: [backend, frontend, ai-engine, sample-app]
     steps:
@@ -42,7 +43,13 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/opspilot-$SERVICE:$SHA"
           docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" "./$SERVICE"
-          docker push "$image"
+          # GitHub can refuse the first push of a new package with "denied", then accept the same push.
+          for attempt in 1 2 3; do
+            docker push "$image" && exit 0
+            echo "::warning::Push attempt $attempt failed"
+            sleep 15
+          done
+          exit 1
         env:
           SERVICE: ${{ matrix.service }}
 
