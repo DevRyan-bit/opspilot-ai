@@ -8,10 +8,11 @@ ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
-# The base image lags behind Alpine security fixes.
-USER root
-RUN apk upgrade --no-cache
+FROM nginx:1.30-alpine
+# Pick up Alpine security fixes, and let nginx run as its unprivileged user.
+RUN apk upgrade --no-cache \
+    && sed -i -e '/^user /d' -e 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
+    && chown -R 101:101 /var/cache/nginx
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 USER 101
