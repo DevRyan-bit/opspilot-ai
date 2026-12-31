@@ -8,9 +8,10 @@
 | python | Ruff (including security rules), pytest, pip-audit, for backend and ai-engine |
 | migrations | Migrates an empty PostgreSQL, checks models match, downgrades and upgrades again |
 | frontend | ESLint, Vitest, type check and build, npm audit |
-| security | Gitleaks on the full history, Trivy on Dockerfiles and Kubernetes manifests |
+| security | Gitleaks on the full history, Trivy on Dockerfiles and the Helm chart |
 | images | Builds each image; fails on high or critical vulnerabilities that have a fix |
 | e2e | Starts the stack, breaks the sample app, and checks the incident opens and resolves |
+| deploy-test | Deploys to a temporary cluster, ships two bad releases, and checks both are rolled back without downtime |
 
 `.gitlab-ci.yml` runs the core checks for a GitLab mirror; it has no migration, end-to-end or image-scan job.
 
@@ -20,6 +21,6 @@ Third-party actions are pinned to commits, because a tag can be moved to differe
 Edit `requirements.in`, then run `./scripts/lock.sh --upgrade` (needs `pip install pip-tools`) to refresh the pinned `requirements.txt` files.
 
 ## Continuous delivery
-Not implemented yet. `.github/workflows/cd.yml` is a manual template that builds images and starts the sample app on the temporary CI runner. The next step is to push images tagged by commit to a registry, deploy them with Helm, run a smoke test, and roll back if it fails.
+`.github/workflows/cd.yml` starts after CI passes on the main branch. It publishes images to GitHub Container Registry tagged with the commit, then runs `scripts/deploy.sh`: Helm upgrade, smoke test, and automatic rollback on failure. The deploy job is off until you connect a cluster; see `docs/deployment-guide.md`.
 
-`POST /api/v1/deployments/{id}/rollback` finds the previous successful image for the same application and environment and records a pending deployment of it. Whatever performs the rollout reports the result to `/status`.
+If `OPSPILOT_URL` is set, `scripts/record_deployment.py` records each deployment, failure and rollback in the platform.

@@ -31,10 +31,11 @@ cd frontend && npm run build
 - Migrations: empty database, upgrade from the original schema with data kept, downgrade and re-upgrade, on PostgreSQL 16.
 - End to end (`tests/e2e/alert_loop.sh`): incident opened 45 s after the failure with the service's logs and a diagnosis, and resolved 29 s after repair.
 - AI diagnosis with `qwen2.5:3b` through a local Ollama: about 12 s.
+- Deployment (`tests/e2e/deploy_rollback.sh`): on a kind cluster, an unhealthy release and a missing image were both rolled back automatically, with 0 of 180 API checks failing.
 
 ## Known Gaps
 - CI workflows have not run on GitHub or GitLab yet.
-- No browser tests. Kubernetes manifests are scanned but have not been deployed.
+- No browser tests.
 
 ## Quality Gates
 All CI jobs must pass; see `docs/ci-cd-documentation.md`.

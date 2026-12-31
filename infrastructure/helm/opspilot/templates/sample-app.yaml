@@ -1,0 +1,42 @@
+{{- $ctx := dict "root" . "name" "sample-app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "opspilot.podSecurity" 10003 | nindent 6 }}
+      imagePullSecrets: {{ toJson .Values.image.pullSecrets }}
+      containers:
+        - name: sample-app
+          image: {{ include "opspilot.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 8081 }]
+          env:
+            - name: FAIL_MODE
+              value: {{ .Values.sampleApp.failMode | quote }}
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources: {{ toJson .Values.sampleApp.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  selector:
+    {{- include "opspilot.labels" $ctx | nindent 4 }}
+  ports: [{ name: http, port: 8081, targetPort: http }]

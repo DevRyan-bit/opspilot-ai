@@ -1,0 +1,63 @@
+{{- $ctx := dict "root" . "name" "frontend" }}
+{{- $config := .Files.Get "nginx.conf" | replace "BACKEND" (printf "%s-backend" .Release.Name) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+data:
+  default.conf: |
+    {{- $config | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ sha256sum $config }}
+    spec:
+      {{- include "opspilot.podSecurity" 101 | nindent 6 }}
+      imagePullSecrets: {{ toJson .Values.image.pullSecrets }}
+      containers:
+        - name: frontend
+          image: {{ include "opspilot.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 8080 }]
+          lifecycle: { preStop: { sleep: { seconds: 5 } } } # keep serving until traffic has moved away
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources: {{ toJson .Values.frontend.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /var/cache/nginx }
+      volumes:
+        - { name: config, configMap: { name: {{ .Release.Name }}-frontend } }
+        - { name: tmp, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  type: {{ .Values.frontend.service.type }}
+  selector:
+    {{- include "opspilot.labels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      {{- with .Values.frontend.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}

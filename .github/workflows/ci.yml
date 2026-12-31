@@ -97,6 +97,10 @@ jobs:
           fetch-depth: 0
       - name: Secrets, including git history
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+      - name: Render the Helm chart
+        run: |
+          helm lint infrastructure/helm/opspilot --set image.tag=ci
+          mkdir rendered && helm template opspilot infrastructure/helm/opspilot --set image.tag=ci > rendered/chart.yaml
       - name: Dockerfile and Kubernetes misconfiguration
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -133,3 +137,21 @@ jobs:
         run: ./tests/e2e/alert_loop.sh
         env:
           AI_PROVIDER: rules
+
+  deploy-test:
+    needs: [python, migrations, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          install_only: true
+      - name: Build images
+        run: ./scripts/ensure-env.sh && docker compose build --quiet
+      - name: Deploy to a temporary cluster, ship bad releases, expect rollbacks
+        run: ./tests/e2e/deploy_rollback.sh

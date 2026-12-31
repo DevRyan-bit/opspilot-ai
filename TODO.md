@@ -67,6 +67,8 @@
 - [ ] Genuine screenshots require a running UI session (capture instructions documented)
 
 ## Next
-- [ ] Publish images to a registry, deploy with Helm to a cluster, smoke test, roll back on failure
-- [ ] Complete Kubernetes manifests: PostgreSQL, frontend, AI engine, Secrets
-- [ ] CI reports runs, scans and deployments to the platform API
+- [x] Publish images, deploy with Helm, smoke test, roll back on failure
+- [x] Deployments are recorded in the platform
+- [ ] Connect a real cluster and run CI/CD on GitHub
+- [ ] CI reports pipeline runs and scans to the platform
+- [ ] Monitoring stack on Kubernetes; database backups; TLS

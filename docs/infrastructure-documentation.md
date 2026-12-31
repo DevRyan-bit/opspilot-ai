@@ -8,10 +8,9 @@ OpsPilot AI defaults to local execution with Docker Compose and open-source tool
 - Services: postgres, redis, backend, frontend, ai-engine, sample-app, prometheus, alertmanager, grafana, loki, alloy, blackbox, node-exporter, cAdvisor
 - Features: healthchecks, persistent volumes, service dependencies, env-based configuration
 
-## Kubernetes (Optional, Local)
-- Manifests: `infrastructure/kubernetes/base.yaml` (namespace, deployments, services)
-- Guide: `infrastructure/kubernetes/README.md`
-- Targets: Minikube/Kind for local demonstration. Helm chart scaffolding under `infrastructure/kubernetes/helm/`.
+## Kubernetes
+- Helm chart: `infrastructure/helm/opspilot` (application, PostgreSQL, Redis, network policy, smoke test)
+- Deploy script: `scripts/deploy.sh`. Guide: `docs/deployment-guide.md`
 
 ## Terraform (Local Example)
 - `infrastructure/terraform/main.tf`: Docker provider example to run sample app container locally (no cloud).

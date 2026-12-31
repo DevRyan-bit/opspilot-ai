@@ -1,55 +1,73 @@
-name: CD (Local Demo / Manual)
+name: CD
 
+# After CI passes on the main branch: publish images tagged with the commit, then deploy that commit.
+# The deploy job runs once the repository variable DEPLOY_ENABLED is "true"; see docs/deployment-guide.md.
 on:
-  workflow_dispatch:
-    inputs:
-      target:
-        description: "Deployment target"
-        required: true
-        default: "docker-compose"
-        type: choice
-        options: [docker-compose, kubernetes-local]
-      image_tag:
-        description: "Image tag"
-        required: true
-        default: "latest"
-      simulate_failure:
-        description: "Enable sample-app failure mode (FAIL_MODE=true)"
-        required: false
-        default: false
-        type: boolean
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd
+  cancel-in-progress: false # never interrupt a deployment halfway
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha }}
 
 jobs:
-  deploy:
+  publish:
+    # "push" only: a pull request from a fork must never reach the registry or the cluster.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [backend, frontend, ai-engine, sample-app]
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Build images
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
         run: |
-          docker build -t opspilot-backend:${{ inputs.image_tag }} ./backend
-          docker build -t opspilot-ai-engine:${{ inputs.image_tag }} ./ai-engine
-          docker build -t opspilot-sample-app:${{ inputs.image_tag }} ./sample-app
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/opspilot-$SERVICE:$SHA"
+          docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" "./$SERVICE"
+          docker push "$image"
+        env:
+          SERVICE: ${{ matrix.service }}
 
-      - name: Deploy (docker-compose)
-        if: inputs.target == 'docker-compose'
+  deploy:
+    needs: publish
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Deploy, smoke test, roll back on failure
         run: |
-          cp .env.example .env
-          docker compose up -d --build sample-app
-          echo "For full stack: docker compose up -d --build"
-
-      - name: Deploy (kubernetes-local)
-        if: inputs.target == 'kubernetes-local'
-        run: |
-          echo "Requires a configured local cluster (kind/minikube) and kubectl context."
-          echo "Example: kubectl apply -f infrastructure/kubernetes/base.yaml"
-
-      - name: Health verification
-        run: |
-          echo "Verify: curl -fsS http://localhost:8081/health (when sample-app exposed)"
-          echo "Rollback: redeploy previous image tag or 'kubectl rollout undo' for Kubernetes targets."
-
-      - name: Post-deploy note
-        run: |
-          echo "simulate_failure=${{ inputs.simulate_failure }}"
-          echo "Set FAIL_MODE=true on sample-app to demonstrate incident detection and AI-assisted diagnosis."
+          install -m 600 /dev/null "$RUNNER_TEMP/kubeconfig"
+          printf '%s' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          IMAGE_TAG="$SHA" IMAGE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY,,}" \
+            ./scripts/deploy.sh --set 'image.pullSecrets[0].name=ghcr'
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+          ENVIRONMENT: staging
+          OPSPILOT_URL: ${{ vars.OPSPILOT_URL }}
+          OPSPILOT_USERNAME: ${{ secrets.OPSPILOT_USERNAME }}
+          OPSPILOT_PASSWORD: ${{ secrets.OPSPILOT_PASSWORD }}

@@ -1,0 +1,68 @@
+{{- $ctx := dict "root" . "name" "backend" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "opspilot.podSecurity" 10001 | nindent 6 }}
+      imagePullSecrets: {{ toJson .Values.image.pullSecrets }}
+      initContainers:
+        - name: migrate
+          image: {{ include "opspilot.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "app.db.migrate"]
+          env: &env
+            - name: APP_ENV
+              value: production
+            - name: SECRET_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "opspilot.secretName" . }}, key: SECRET_KEY } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ include "opspilot.secretName" . }}, key: DATABASE_URL } }
+            - name: ALERT_WEBHOOK_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ include "opspilot.secretName" . }}, key: ALERT_WEBHOOK_TOKEN } }
+            - name: REDIS_URL
+              value: redis://{{ .Release.Name }}-redis:6379/0
+            - name: AI_ENGINE_URL
+              value: http://{{ .Release.Name }}-ai-engine:8100
+            {{- range $key, $value := .Values.backendEnv }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources: {{ toJson .Values.backend.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+      containers:
+        - name: backend
+          image: {{ include "opspilot.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ name: http, containerPort: 8000 }]
+          env: *env
+          lifecycle: { preStop: { sleep: { seconds: 5 } } } # keep serving until traffic has moved away
+          readinessProbe:
+            httpGet: { path: /api/v1/ready, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+          resources: {{ toJson .Values.backend.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  selector:
+    {{- include "opspilot.labels" $ctx | nindent 4 }}
+  ports: [{ name: http, port: 8000, targetPort: http }]

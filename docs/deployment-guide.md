@@ -12,7 +12,6 @@
 git clone <repo-url> opspilot-ai
 cd opspilot-ai
 ./scripts/ensure-env.sh
-# edit .env and change SECRET_KEY and database passwords
 
 docker compose up -d --build
 # or: ./scripts/up.sh
@@ -27,32 +26,44 @@ docker compose up -d --build
 - Grafana: http://localhost:3000
 - Alertmanager: http://localhost:9093
 
-## Database Initialization
-- Backend attempts `create_all` on startup for dev convenience.
-- Alembic is configured for migrations:
+## Database
+Migrations run before the backend starts. `make seed` creates an admin and prints its password.
+
+## Kubernetes
+The Helm chart in `infrastructure/helm/opspilot` runs the whole application with PostgreSQL and Redis. Secrets are generated on first install and kept. The monitoring stack is not in the chart; to use one already in your cluster, set `PROMETHEUS_URL`, `LOKI_URL` and `ALERTMANAGER_URL` under `backendEnv`.
+
+Try it locally (needs `kind`, `kubectl` and `helm`):
 ```bash
-./scripts/migrate.sh
-# or: cd backend && PYTHONPATH=. .venv/bin/alembic upgrade head
-```
-- Seed demo/admin data (idempotent):
-```bash
-cd backend && PYTHONPATH=. .venv/bin/python -m app.db.seed
-# or: make seed
+docker compose build
+kind create cluster --name opspilot
+for s in backend frontend ai-engine sample-app; do kind load docker-image --name opspilot opspilot-$s:local; done
+IMAGE_TAG=local ./scripts/deploy.sh
+kubectl port-forward -n opspilot svc/opspilot-frontend 8080:80   # http://localhost:8080
 ```
 
-## Local Kubernetes (Optional)
-```bash
-# create cluster (example)
-kind create cluster --name opspilot
-kubectl apply -f infrastructure/kubernetes/namespace.yaml
-kubectl apply -f infrastructure/kubernetes/
-```
-Manifests in `infrastructure/kubernetes/` provide baseline deployments/services for local clusters. Adjust image names/tags and secrets for your environment. Cloud deployment is not automatic and not claimed unless explicitly tested.
+`scripts/deploy.sh` installs the release, waits for every pod to be ready, and runs a smoke test inside the cluster. If anything fails it returns to the last good release and exits with an error, so the pipeline fails too.
+
+`./tests/e2e/deploy_rollback.sh` proves this in a temporary cluster.
+
+## Automatic deployment from GitHub
+When CI passes on the main branch, `cd.yml` publishes images to GitHub Container Registry, tagged with the commit. To also deploy them:
+
+1. Let the cluster pull the images. Create a token with only `read:packages`, then:
+   ```bash
+   kubectl create namespace opspilot
+   kubectl create secret docker-registry ghcr -n opspilot --docker-server=ghcr.io --docker-username=<you> --docker-password=<token>
+   ```
+2. In the repository settings, create an environment named `staging` with a secret `KUBECONFIG`. Use a service account limited to the `opspilot` namespace, not your admin access.
+3. Set the repository variable `DEPLOY_ENABLED` to `true`.
+4. Optional: to record deployments in OpsPilot, set the variable `OPSPILOT_URL` and the secrets `OPSPILOT_USERNAME` and `OPSPILOT_PASSWORD`.
+
+The cluster's API must be reachable from GitHub's runners. For a cluster on your own machine, use a self-hosted runner.
 
 ## Rollback
-- **Docker Compose**: redeploy previous known-good image tag and restart service, then verify `/health`.
-- **Kubernetes**: `kubectl rollout undo deployment/<name> -n opspilot` or Helm rollback if using chart.
-- Platform records rollback events via API for audit/history.
+- **Kubernetes:** automatic when a deployment fails. By hand: `helm history opspilot -n opspilot`, then `helm rollback opspilot <revision> -n opspilot --wait`.
+- **Docker Compose:** set `IMAGE_TAG` to an earlier tag and run `docker compose up -d --no-build`.
+
+A rollback does not undo database migrations. Keep each migration compatible with the previous release: add columns first, and remove old ones a release later.
 
 ## Health Verification
 ```bash

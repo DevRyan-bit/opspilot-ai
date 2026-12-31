@@ -1,0 +1,107 @@
+{{- $pg := dict "root" . "name" "postgres" }}
+{{- $redis := dict "root" . "name" "redis" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "opspilot.meta" $pg | nindent 2 }}
+spec:
+  serviceName: {{ .Release.Name }}-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $pg | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $pg | nindent 8 }}
+    spec:
+      {{- include "opspilot.podSecurity" 70 | nindent 6 }}
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          ports: [{ name: postgres, containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: opspilot }
+            - { name: POSTGRES_USER, value: opspilot }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "opspilot.secretName" . }}, key: POSTGRES_PASSWORD } }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-h", "127.0.0.1", "-U", "opspilot"] }
+            periodSeconds: 5
+          resources: {{ toJson .Values.postgres.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: run, mountPath: /tmp }
+      volumes: [{ name: run, emptyDir: {} }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: {{ .Values.postgres.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "opspilot.meta" $pg | nindent 2 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "opspilot.labels" $pg | nindent 4 }}
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+# Holds only failed-login counters, so it needs no storage.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "opspilot.meta" $redis | nindent 2 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $redis | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $redis | nindent 8 }}
+    spec:
+      {{- include "opspilot.podSecurity" 999 | nindent 6 }}
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          args: ["--save", "", "--appendonly", "no"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 5
+          resources: {{ toJson .Values.redis.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "opspilot.meta" $redis | nindent 2 }}
+spec:
+  selector:
+    {{- include "opspilot.labels" $redis | nindent 4 }}
+  ports: [{ name: redis, port: 6379, targetPort: redis }]
+---
+# Only the backend may reach the data stores.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-data
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+    matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [postgres, redis] }]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "opspilot.labels" (dict "root" . "name" "backend") | nindent 14 }}

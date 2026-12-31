@@ -1,0 +1,52 @@
+image:
+  registry: "" # e.g. ghcr.io/your-name; empty uses images already on the node
+  tag: "" # required; use a commit SHA so every release is traceable
+  pullPolicy: IfNotPresent
+  pullSecrets: [] # e.g. [{ name: ghcr }]
+
+# Secret with SECRET_KEY, POSTGRES_PASSWORD, DATABASE_URL and ALERT_WEBHOOK_TOKEN.
+# Empty: random values are generated on first install and kept afterwards.
+existingSecret: ""
+
+backend:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+frontend:
+  replicas: 1
+  service: { type: ClusterIP, nodePort: null }
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+aiEngine:
+  provider: rules # or "ollama", with ollamaUrl reachable from the cluster
+  ollamaUrl: ""
+  ollamaModel: qwen2.5:3b
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+sampleApp:
+  failMode: false # true makes the release unhealthy, to demonstrate automatic rollback
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+postgres:
+  image: postgres:16-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  image: redis:8.8-alpine
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 128Mi }
+
+# Extra backend environment, e.g. PROMETHEUS_URL, LOKI_URL, ALERTMANAGER_URL for a monitoring stack in the cluster.
+backendEnv: {}

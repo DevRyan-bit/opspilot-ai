@@ -12,7 +12,7 @@
 - **DevSecOps**: Trivy, Gitleaks, Bandit, dependency audit integration/configs; scan ingestion and Security Center UI.
 - **OpsPilot Copilot**: Contextual log/failure/incident/security analysis via local Ollama when available; deterministic fallback diagnostics always available. Advisory-only recommendations.
 - **Incident Management**: Incident lifecycle (open/ack/resolved), severity/source tracking, opened and resolved automatically by alerts, with the failing service's logs and an AI diagnosis attached.
-- **IaC**: Local-first Docker Compose, Kubernetes manifests, Terraform Docker-provider example, Ansible local checks (no automatic cloud provisioning).
+- **IaC**: Local-first Docker Compose, Helm chart for Kubernetes, Terraform Docker-provider example, Ansible local checks (no automatic cloud provisioning).
 
 ## Architecture
 ```mermaid
@@ -41,7 +41,7 @@ opspilot-ai/
 ├── ai-engine/               # Ollama + deterministic fallback service
 ├── sample-app/              # Deployable demo app with /health, /metrics, FAIL_MODE
 ├── monitoring/              # Prometheus, Grafana, Loki, Alloy, Alertmanager
-├── infrastructure/          # Terraform, Ansible, Kubernetes manifests
+├── infrastructure/          # Helm chart, Terraform, Ansible
 ├── security/                # Reports/output location for scans
 ├── scripts/                 # setup/validate/dev/up/down/test/migrate/clean/security
 ├── docs/                    # Architecture, API, deployment, security, testing, etc.
@@ -84,14 +84,15 @@ make setup|validate|dev|up|down|logs|build|test|lint|format|migrate|seed|securit
 ## Testing
 ```bash
 ./scripts/test.sh             # backend, AI engine and frontend tests, frontend build
-./tests/e2e/alert_loop.sh     # full stack: break a service, check the incident, repair it
+./tests/e2e/alert_loop.sh       # full stack: break a service, check the incident, repair it
+./tests/e2e/deploy_rollback.sh  # temporary Kubernetes cluster: ship bad releases, check they roll back
 ```
-The end-to-end test starts its own copy of the stack and deletes it afterwards. Run `./scripts/down.sh` first; both use the same ports.
+The end-to-end tests create their own environments and delete them afterwards. Before `alert_loop.sh`, run `./scripts/down.sh` ; both use the same ports.
 
 ## CI/CD
 `.github/workflows/ci.yml` runs on pushes to the main branch and on pull requests: lint, tests, migrations against PostgreSQL, dependency audit, secret and configuration scans, image builds with vulnerability scans, and the end-to-end test. Any failure fails the build. `.gitlab-ci.yml` runs the core checks on GitLab.
 
-`cd.yml` is still a manual template: it does not deploy to a lasting environment. See `docs/ci-cd-documentation.md`.
+`cd.yml` publishes images tagged by commit, then deploys them with Helm, smoke tests the release and rolls back if it fails. Deployment starts once you connect a cluster: see `docs/deployment-guide.md`.
 
 ## Security
 - Failed logins are rate limited; only an owner or admin can change an application; ports are published on localhost only.
@@ -116,8 +117,9 @@ Reproducible workflow (start platform → register → add sample app → CI/CD 
 - `docs/demo-workflow.md`, `docs/university-project-documentation.md`
 
 ## Limitations
-- There is no automated deployment yet. The deployments page keeps records; it does not run rollouts.
-- The Kubernetes manifests cover only the backend and sample app, and have not been run on a cluster.
+- Deployment is tested on temporary kind clusters only, not on a cloud cluster.
+- The Helm chart does not include the monitoring stack, and has one PostgreSQL instance without backups or TLS.
+- The deployments page records deployments; `scripts/deploy.sh` runs them.
 - AI diagnosis with a model needs Ollama; otherwise built-in rules answer.
 - Alloy reads the Docker socket and cAdvisor runs privileged. Use this stack on a development machine only.
 
