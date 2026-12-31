@@ -1,0 +1,31 @@
+---
+# Example Ansible playbook for local configuration checks (no remote changes by default).
+- name: OpsPilot local prerequisites check
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check Docker availability
+      ansible.builtin.command: docker --version
+      register: docker_ver
+      changed_when: false
+      failed_when: false
+
+    - name: Check Docker Compose availability
+      ansible.builtin.command: docker compose version
+      register: compose_ver
+      changed_when: false
+      failed_when: false
+
+    - name: Report findings
+      ansible.builtin.debug:
+        msg:
+          - "docker: {{ docker_ver.stdout | default('not found') }}"
+          - "compose: {{ compose_ver.stdout | default('not found') }}"
+
+    - name: Ensure .env exists from example (local repo)
+      ansible.builtin.copy:
+        src: ../../.env.example
+        dest: ../../.env
+        force: false
+      when: false  # set to true explicitly to enable; disabled to avoid unintended changes

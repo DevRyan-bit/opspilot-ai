@@ -1,0 +1,20 @@
+groups:
+  - name: opspilot-basic
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target down"
+          description: "{{ $labels.job }} ({{ $labels.instance }}) has been down for more than 2 minutes."
+
+      - alert: HighContainerMemory
+        expr: container_memory_usage_bytes > 500000000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High container memory usage"
+          description: "Container memory usage above threshold for 5m (demo threshold)."

@@ -1,0 +1,55 @@
+name: CD (Local Demo / Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deployment target"
+        required: true
+        default: "docker-compose"
+        type: choice
+        options: [docker-compose, kubernetes-local]
+      image_tag:
+        description: "Image tag"
+        required: true
+        default: "latest"
+      simulate_failure:
+        description: "Enable sample-app failure mode (FAIL_MODE=true)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: |
+          docker build -t opspilot-backend:${{ inputs.image_tag }} ./backend
+          docker build -t opspilot-ai-engine:${{ inputs.image_tag }} ./ai-engine
+          docker build -t opspilot-sample-app:${{ inputs.image_tag }} ./sample-app
+
+      - name: Deploy (docker-compose)
+        if: inputs.target == 'docker-compose'
+        run: |
+          cp .env.example .env
+          docker compose up -d --build sample-app
+          echo "For full stack: docker compose up -d --build"
+
+      - name: Deploy (kubernetes-local)
+        if: inputs.target == 'kubernetes-local'
+        run: |
+          echo "Requires a configured local cluster (kind/minikube) and kubectl context."
+          echo "Example: kubectl apply -f infrastructure/kubernetes/base.yaml"
+
+      - name: Health verification
+        run: |
+          echo "Verify: curl -fsS http://localhost:8081/health (when sample-app exposed)"
+          echo "Rollback: redeploy previous image tag or 'kubectl rollout undo' for Kubernetes targets."
+
+      - name: Post-deploy note
+        run: |
+          echo "simulate_failure=${{ inputs.simulate_failure }}"
+          echo "Set FAIL_MODE=true on sample-app to demonstrate incident detection and AI-assisted diagnosis."

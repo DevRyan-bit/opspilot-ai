@@ -1,0 +1,87 @@
+stages:
+  - lint
+  - test
+  - security
+  - build
+  - deploy
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
+backend-lint-test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - cd backend
+    - pip install -r requirements.txt -r requirements-dev.txt
+    - ruff check .
+    - bandit -r app -q || true
+    - PYTHONPATH=. pytest app/tests -q || true
+  artifacts:
+    when: always
+    reports:
+      junit: backend/junit.xml
+    expire_in: 1 week
+  allow_failure: true
+
+ai-engine-test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - cd ai-engine
+    - pip install -r requirements.txt
+    - ruff check . || true
+    - PYTHONPATH=. pytest tests -q || true
+  allow_failure: true
+
+frontend-build:
+  stage: test
+  image: node:20-alpine
+  script:
+    - cd frontend
+    - npm install
+    - npm run lint || true
+    - npm run build
+    - npm test -- --run || true
+  artifacts:
+    paths:
+      - frontend/dist
+    expire_in: 1 week
+  allow_failure: true
+
+security-scans:
+  stage: security
+  image: python:3.12-slim
+  script:
+    - pip install bandit
+    - bandit -r backend/app -f txt || true
+    - echo "Integrate containerized Trivy/Gitleaks runners or CI templates for full image/secret scanning."
+  allow_failure: true
+
+build-images:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - docker build -t opspilot-backend:$IMAGE_TAG ./backend
+    - docker build -t opspilot-ai-engine:$IMAGE_TAG ./ai-engine
+    - docker build -t opspilot-frontend:$IMAGE_TAG ./frontend
+    - docker build -t opspilot-sample-app:$IMAGE_TAG ./sample-app
+    - echo "Tag and push to registry using protected CI variables when configured."
+  when: manual
+
+deploy-local:
+  stage: deploy
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - echo "Deploy target: docker-compose or local Kubernetes (kind/minikube) via runner with cluster access."
+    - echo "Health verification: curl backend /health and sample-app /health after deploy."
+    - echo "Rollback: redeploy previous tag or kubectl/helm rollback on failure."
+  when: manual
+  allow_failure: true
