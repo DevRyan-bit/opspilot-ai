@@ -38,7 +38,7 @@ export function Deployments() {
           <tbody>{items.map(d=>(<tr key={d.id} className="border-t border-gray-800"><td className="py-2 font-mono text-xs">{d.id.slice(0,8)}</td><td>{d.environment}</td><td className="text-gray-400">{d.image_tag||"-"}</td><td><Badge status={d.status}/></td><td className="text-gray-400">{new Date(d.created_at).toLocaleString()}</td><td className="text-right"><button className="text-amber-400 text-xs" onClick={()=>rollback(d.id)}>Rollback</button></td></tr>))}</tbody></table>
         )}
       </div>
-      <p className="text-xs text-gray-500">Rollback records a rollback deployment entry and marks the source as rolled_back. Runtime rollback is executed by the configured deployment target/workflow.</p>
+      <p className="text-xs text-gray-500">Rollback creates a pending deployment of the previous successful image. This page records deployments; it does not run them.</p>
     </Page>
   );
 }

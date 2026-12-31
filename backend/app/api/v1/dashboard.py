@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.models import Application, Deployment, Incident, PipelineRun, SecurityScan, User
+from app.services import observability
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -31,11 +32,7 @@ def dashboard_stats(db: Session = Depends(get_db), _: User = Depends(get_current
             "pipeline_executions": pipeline_total,
             "pipeline_success": pipeline_success,
         },
-        "infrastructure_health": {
-            "status": "unknown",
-            "connected": False,
-            "message": "Connect Prometheus/Grafana stack for live infrastructure metrics.",
-        },
+        "infrastructure_health": observability.infrastructure_health(),
         "security_scan_summaries": [
             {"tool": s.tool, "status": s.status, "critical": s.critical_count, "high": s.high_count, "medium": s.medium_count}
             for s in scans

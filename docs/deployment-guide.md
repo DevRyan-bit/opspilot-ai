@@ -3,7 +3,7 @@
 ## Prerequisites
 - Docker and Docker Compose plugin (or `docker-compose`)
 - Git
-- Optional: Node.js/npm and Python 3.12+ for local (non-container) dev
+- Optional: Node.js/npm and Python 3.14 for local (non-container) dev
 - Optional: Ollama for local LLM inference (AI fallback works without it)
 - Optional: kubectl + Minikube/Kind for local Kubernetes
 
@@ -11,7 +11,7 @@
 ```bash
 git clone <repo-url> opspilot-ai
 cd opspilot-ai
-cp .env.example .env
+./scripts/ensure-env.sh
 # edit .env and change SECRET_KEY and database passwords
 
 docker compose up -d --build

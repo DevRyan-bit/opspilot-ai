@@ -9,8 +9,8 @@ export function Incidents() {
   const [form, setForm] = useState({ title: "", description: "", severity: "medium", application_id: "" });
   const [selected, setSelected] = useState<any>(null);
 
-  async function load(){ try{ const [i,a]=await Promise.all([api.get<any[]>("/incidents"), api.get<any[]>("/applications")]); setItems(i); setApps(a);} catch(e:any){ setError(e.message);} }
-  useEffect(()=>{ load(); }, []);
+  async function load(){ try{ const [i,a]=await Promise.all([api.get<any[]>("/incidents"), api.get<any[]>("/applications")]); setItems(i); setApps(a); setSelected((s:any)=>s && (i.find(x=>x.id===s.id) || s));} catch(e:any){ setError(e.message);} }
+  useEffect(()=>{ load(); const timer = setInterval(load, 15000); return () => clearInterval(timer); }, []);
 
   async function create(e: React.FormEvent){ e.preventDefault(); try{ await api.post("/incidents", {...form, application_id: form.application_id||null}); setForm({title:"",description:"",severity:"medium",application_id:""}); await load(); } catch(e:any){ setError(e.message);} }
   async function simulate(){ try{ await api.post("/incidents/simulate", {}); await load(); } catch(e:any){ setError(e.message);} }

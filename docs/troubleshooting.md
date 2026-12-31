@@ -22,7 +22,7 @@
 ### Ollama/AI unavailable
 - **Symptoms**: Copilot responses indicate fallback engine.
 - **Expected behavior**: system remains functional with deterministic rule-based diagnostics.
-- **Fix (optional)**: install/start Ollama, pull model (`ollama pull llama3.2`), set `OLLAMA_BASE_URL`/`OLLAMA_MODEL`, restart ai-engine.
+- **Fix (optional)**: install/start Ollama, pull model (`ollama pull qwen2.5:3b`), set `OLLAMA_BASE_URL`/`OLLAMA_MODEL`, restart ai-engine.
 
 ### Prometheus/Grafana show no data
 - **Checks**: targets up in Prometheus (`/targets`), services exposing `/metrics`, correct scrape configs and networking.

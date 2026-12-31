@@ -29,7 +29,7 @@ See `docs/scope-and-limitations.md`.
 | Containers | Docker, Docker Compose | Reproducible local environments and service orchestration |
 | Orchestration/IaC | Kubernetes (local), Terraform, Ansible | Industry-relevant deployment and infrastructure automation patterns |
 | CI/CD | GitHub Actions, GitLab CI | Widely used automation pipelines for build/test/scan/deploy |
-| Observability | Prometheus, Grafana, Loki, Promtail, Alertmanager, Node Exporter, cAdvisor | Open-source metrics, dashboards, logs, and alerting |
+| Observability | Prometheus, Grafana, Loki, Alloy, Alertmanager, Node Exporter, cAdvisor | Open-source metrics, dashboards, logs, and alerting |
 | DevSecOps | Trivy, Gitleaks, Bandit, dependency audits | Layered vulnerability and secret detection |
 | AI | Ollama (local) + deterministic fallback | Privacy-preserving local inference with guaranteed availability via rules |
 

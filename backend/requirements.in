@@ -1,0 +1,14 @@
+alembic
+argon2-cffi
+fastapi
+httpx
+prometheus-client
+psycopg[binary]
+pydantic[email]
+pydantic-settings
+pyjwt
+python-multipart
+redis
+sqlalchemy
+structlog
+uvicorn[standard]

@@ -1,30 +1,18 @@
-from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1 import api_router
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
+from app.core.metrics import observe_requests
 from app.db.session import engine
-from app.db.base import Base
-import app.models  # noqa: F401 - ensure models registered
 
 configure_logging(settings.APP_DEBUG)
 logger = get_logger("opspilot")
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Dev convenience: create tables if migrations not yet applied; Alembic is preferred for production.
-    try:
-        Base.metadata.create_all(bind=engine)
-        logger.info("db.init", status="tables_ensured")
-    except Exception as e:
-        logger.warning("db.init.failed", error=str(e))
-    yield
 
 
 app = FastAPI(
@@ -32,12 +20,11 @@ app = FastAPI(
     version="0.1.0",
     openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
     docs_url="/docs",
-    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins or ["*"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -50,19 +37,23 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+app.middleware("http")(observe_requests)
+
+
 @app.get("/health", tags=["health"])
 def health():
     return {"status": "ok", "service": "backend"}
 
 
 @app.get(f"{settings.API_V1_PREFIX}/ready", tags=["health"])
-def ready():
+def ready(response: Response):
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         db_ok = True
-    except Exception:
+    except SQLAlchemyError:
         db_ok = False
+        response.status_code = 503
     return {"status": "ready" if db_ok else "degraded", "database": db_ok}
 
 

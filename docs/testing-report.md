@@ -3,9 +3,10 @@
 ## Test Scope
 - **Backend (`backend/app/tests/`)**: FastAPI unit/API tests using pytest + TestClient with in-memory SQLite fixtures.
   - `test_auth.py`: health endpoint, registration/login/me flow, protected route auth enforcement.
+  - `test_access.py`, `test_alerts.py`, `test_observability.py`: permissions, validation, rollback, login limits, alert webhook, Prometheus/Loki integration.
   - `test_api.py`: application CRUD, incident simulation/listing.
-- **AI Engine (`ai-engine/tests/`)**: placeholder/basic tests (expand with fallback analysis tests).
-- **Frontend**: TypeScript build verification (`npm run build`); component/integration tests can be added with Vitest/React Testing Library as dependencies and configs evolve.
+- **AI Engine (`ai-engine/tests/`)**: rule-based analysis, structured model answers, and fallback when the model fails.
+- **Frontend**: Vitest tests for the API client and monitoring page, plus type check and build.
 - **Integration/Workflow**: Docker Compose service health checks, CI workflow validation (YAML/config execution in CI runners), and documented end-to-end demo steps.
 
 ## Running Tests
@@ -25,17 +26,15 @@ cd ai-engine && PYTHONPATH=. .venv/bin/python -m pytest tests -q
 cd frontend && npm run build
 ```
 
-## Current Verified Results (local environment)
-- Backend: `5 passed` (auth, protected routes, application CRUD, incident simulation) in project venv.
-- Frontend: production build succeeded (`vite build`).
-- Python syntax checks passed for backend/ai-engine/sample-app modules.
-- Docker Compose runtime validation: **blocked in this environment** (Docker Compose plugin/`docker-compose` not available). Compose file and service configs are provided for environments with Docker Compose.
+## Current Verified Results (2026-12-31)
+- Backend: 20 passed. AI engine: 9 passed. Frontend: 4 passed; lint, type check and build succeed.
+- Migrations: empty database, upgrade from the original schema with data kept, downgrade and re-upgrade, on PostgreSQL 16.
+- End to end (`tests/e2e/alert_loop.sh`): incident opened 45 s after the failure with the service's logs and a diagnosis, and resolved 29 s after repair.
+- AI diagnosis with `qwen2.5:3b` through a local Ollama: about 12 s.
 
-## Known Gaps / Next Improvements
-- Expand backend coverage (RBAC admin-only endpoints, pipelines/deployments/security/monitoring APIs, DB migration tests on PostgreSQL).
-- Add AI fallback unit tests and HTTP contract tests.
-- Add frontend automated tests and E2E (Playwright/Cypress) for critical flows.
-- Execute full containerized integration tests in CI runners with Docker available.
+## Known Gaps
+- CI workflows have not run on GitHub or GitLab yet.
+- No browser tests. Kubernetes manifests are scanned but have not been deployed.
 
 ## Quality Gates
-- CI workflows include lint, test, and security stages; enforcement levels should be tightened (remove `allow_failure`/`|| true`) once baseline issues are resolved and environments are stable.
+All CI jobs must pass; see `docs/ci-cd-documentation.md`.

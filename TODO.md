@@ -23,10 +23,10 @@
 - [x] Frontend production build verified (`npm run build`); ESLint config added
 
 ## Phase 4 — Docker & Local Infrastructure
-- [x] Docker Compose stack defined (FE/BE/AI/DB/Redis/sample-app/Prometheus/Grafana/Loki/Promtail/Alertmanager/exporters)
+- [x] Docker Compose stack defined (FE/BE/AI/DB/Redis/sample-app/Prometheus/Grafana/Loki/Alloy/Alertmanager/exporters)
 - [x] Networking, volumes, healthchecks, env wiring, restart policies
 - [x] Scripts: setup, validate, dev, up, down, migrate, test, clean
-- [ ] Runtime `docker compose up` verification — **blocked in this environment** (Docker Compose not available)
+- [x] Runtime `docker compose up` verification (`tests/e2e/alert_loop.sh`)
 
 ## Phase 5 — CI/CD Automation
 - [x] GitHub Actions CI/CD workflows (lint/test/build/security/image scan, manual deploy template)
@@ -35,10 +35,10 @@
 - [x] Secrets/env documentation in docs and workflow notes
 
 ## Phase 6 — Observability
-- [x] Prometheus scrape/alert configs, Grafana provisioning and dashboard JSON, Loki/Promtail, Alertmanager configs
+- [x] Prometheus scrape/alert configs, Grafana provisioning and dashboard JSON, Loki/Alloy, Alertmanager configs
 - [x] Backend/AI/sample-app metrics endpoints and monitoring APIs
 - [x] Frontend monitoring page with real backend data and integration status
-- [ ] Live metrics/dashboard runtime verification — requires running Compose stack
+- [x] Live metrics and logs verified end to end; Grafana dashboard not yet checked by eye
 
 ## Phase 7 — DevSecOps
 - [x] Trivy/Gitleaks/Bandit/dependency scan scripts and CI integration steps
@@ -57,7 +57,7 @@
 - [x] Controlled failure simulation endpoint/UI and sample-app FAIL_MODE
 - [x] AI-assisted diagnosis integration and incident history
 - [x] Deployment rollback recording and documented runtime rollback procedures
-- [ ] Automated alert-to-incident webhook/runtime pipeline requires running observability stack
+- [x] Alerts open and resolve incidents automatically
 
 ## Phase 10 — Testing, Docs & Finalization
 - [x] Backend and AI engine tests executed and passing locally; frontend build verified
@@ -65,3 +65,8 @@
 - [x] README, Makefile, scripts, env template, CI configs, IaC examples, demo workflow
 - [x] Final report prepared with implemented/tested/blocked distinctions
 - [ ] Genuine screenshots require a running UI session (capture instructions documented)
+
+## Next
+- [ ] Publish images to a registry, deploy with Helm to a cluster, smoke test, roll back on failure
+- [ ] Complete Kubernetes manifests: PostgreSQL, frontend, AI engine, Secrets
+- [ ] CI reports runs, scans and deployments to the platform API

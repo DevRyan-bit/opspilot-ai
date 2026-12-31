@@ -1,4 +1,4 @@
-.PHONY: help setup validate install dev up down logs build test lint format migrate seed security clean
+.PHONY: help setup validate install dev up down logs build test e2e lint format migrate seed security clean
 
 help:
 	@echo "OpsPilot AI - common commands"
@@ -11,8 +11,9 @@ help:
 	@echo "  make logs         Tail Docker Compose logs"
 	@echo "  make build        Build Docker images"
 	@echo "  make test         Run all tests (backend, ai-engine, frontend build)"
+	@echo "  make e2e          Break a service in a separate stack and check the incident loop"
 	@echo "  make lint         Run linters"
-	@echo "  make format       Format code"
+	@echo "  make format       Apply automatic lint fixes"
 	@echo "  make migrate      Run database migrations"
 	@echo "  make seed         Seed demo data (labeled/idempotent)"
 	@echo "  make security     Run local security scans (where tools available)"
@@ -45,21 +46,23 @@ build:
 test:
 	./scripts/test.sh
 
+e2e:
+	./tests/e2e/alert_loop.sh
+
 lint:
-	cd backend && (../backend/.venv/bin/ruff check . || ruff check .)
-	cd ai-engine && (../ai-engine/.venv/bin/ruff check . || ruff check . || true)
-	cd frontend && npm run lint || true
+	cd backend && .venv/bin/ruff check .
+	cd ai-engine && .venv/bin/ruff check .
+	cd frontend && npm run lint
 
 format:
-	cd backend && (../backend/.venv/bin/ruff format . || ruff format .)
-	cd ai-engine && (../ai-engine/.venv/bin/ruff format . || ruff format . || true)
-	cd frontend && npm run format || true
+	cd backend && .venv/bin/ruff check --fix .
+	cd ai-engine && .venv/bin/ruff check --fix .
 
 migrate:
 	./scripts/migrate.sh
 
 seed:
-	cd backend && PYTHONPATH=. (.venv/bin/python -m app.db.seed || python3 -m app.db.seed)
+	docker compose run --rm migrate python -m app.db.seed
 
 security:
 	./scripts/security-scan.sh

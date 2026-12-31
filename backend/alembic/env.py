@@ -1,10 +1,11 @@
-from logging.config import fileConfig
 import os
-from sqlalchemy import engine_from_config, pool
-from alembic import context
+from logging.config import fileConfig
 
-from app.db.base import Base
+from sqlalchemy import engine_from_config, pool
+
 import app.models  # noqa
+from alembic import context
+from app.db.base import Base
 
 config = context.config
 if config.config_file_name is not None:

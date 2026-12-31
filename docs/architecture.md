@@ -20,7 +20,7 @@ flowchart LR
   Prom --> NE[Node Exporter]
   Prom --> Cad[cAdvisor]
   Apps[Sample App / Targets] --> Prom
-  Logs[Container/App Logs] --> Promtail --> Loki
+  Logs[Container/App Logs] --> Alloy --> Loki
   BE --> Loki
   CI[GitHub Actions / GitLab CI] --> Sec[Trivy/Gitleaks/Bandit/Dep Audit]
   CI --> Registry[Local Image Tags]
@@ -34,7 +34,7 @@ flowchart LR
 - **Frontend**: Auth flows, dashboards, pipeline/deployment views, incidents, security center, OpsPilot Copilot chat, admin/activity logs. Polling/WebSocket-ready API integration; clear labeling for demo vs live data.
 - **Backend**: REST API (OpenAPI), JWT/RBAC, persistence, pipeline/deployment/incident/security models, integrations clients (Prometheus/Loki/Alertmanager/CI metadata), audit logging, orchestration triggers (authorized only), migrations/seeds.
 - **AI Engine**: `/analyze/logs`, `/analyze/deployment`, `/analyze/security`, `/incident/summary` endpoints; provider interface (`OllamaProvider`, `RuleBasedProvider`); confidence scoring; advisory-only outputs.
-- **Monitoring**: Pre-provisioned Prometheus scrape targets, alert rules, Grafana dashboards/datasources, Loki/Promtail log pipeline.
+- **Monitoring**: Pre-provisioned Prometheus scrape targets, alert rules, Grafana dashboards/datasources, Loki/Alloy log pipeline.
 - **Security**: CI-integrated scans producing machine-readable reports ingested/displayed by backend; secure defaults (non-root images, no secret logging).
 - **Infra/IaC**: Docker Compose default; Kubernetes manifests for local cluster (Minikube/Kind); Terraform/Ansible examples runnable locally where possible.
 

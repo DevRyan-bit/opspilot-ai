@@ -1,6 +1,6 @@
-import pytest
 import asyncio
-from app.main import deterministic_analysis, AnalyzeRequest, health, analyze_logs
+
+from app.main import AnalyzeRequest, analyze_logs, deterministic_analysis, health
 
 
 def test_deterministic_analysis_connection_refused():

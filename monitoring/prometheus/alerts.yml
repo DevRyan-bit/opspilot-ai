@@ -1,20 +1,43 @@
 groups:
-  - name: opspilot-basic
+  - name: opspilot
     rules:
       - alert: InstanceDown
-        expr: up == 0
-        for: 2m
+        expr: label_replace(up{job!="blackbox"}, "service", "$1", "job", "(.*)") == 0
+        for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Target down"
-          description: "{{ $labels.job }} ({{ $labels.instance }}) has been down for more than 2 minutes."
+          summary: "{{ $labels.service }} is down"
+          description: "Prometheus has not been able to reach {{ $labels.service }} for 1 minute."
 
-      - alert: HighContainerMemory
-        expr: container_memory_usage_bytes > 500000000
+      - alert: ServiceUnhealthy
+        expr: probe_success == 0
+        for: 30s
+        labels:
+          severity: high
+        annotations:
+          summary: "{{ $labels.service }} is failing its health check"
+          description: "{{ $labels.instance }} has not returned a healthy response for 30 seconds."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (job)
+            / sum(rate(http_requests_total[5m])) by (job) > 0.05
+        for: 5m
+        labels:
+          severity: high
+        annotations:
+          summary: "{{ $labels.job }} is returning errors"
+          description: "{{ $value | humanizePercentage }} of requests to {{ $labels.job }} failed over 5 minutes."
+
+      - alert: DiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"}
+            / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"} < 0.05
         for: 5m
         labels:
           severity: warning
+          service: host
         annotations:
-          summary: "High container memory usage"
-          description: "Container memory usage above threshold for 5m (demo threshold)."
+          summary: "Host disk almost full"
+          description: "{{ $value | humanizePercentage }} left on {{ $labels.device }}."

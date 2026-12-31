@@ -18,17 +18,29 @@ spec:
       labels:
         app: opspilot-backend
     spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: backend
-          image: opspilot-backend:latest
+          image: opspilot-backend:local
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
           env:
             - name: DATABASE_URL
-              value: "postgresql+psycopg://opspilot:change-me@postgres:5432/opspilot"
+              valueFrom: { secretKeyRef: { name: opspilot-backend, key: DATABASE_URL } }
+            - name: SECRET_KEY
+              valueFrom: { secretKeyRef: { name: opspilot-backend, key: SECRET_KEY } }
+            - name: APP_ENV
+              value: production
           readinessProbe:
-            httpGet: { path: /health, port: 8000 }
+            httpGet: { path: /api/v1/ready, port: 8000 }
             initialDelaySeconds: 5
             periodSeconds: 10
 ---
@@ -59,12 +71,20 @@ spec:
       labels:
         app: opspilot-sample-app
     spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10003, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: sample-app
-          image: opspilot-sample-app:latest
+          image: opspilot-sample-app:local
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
           env:
             - name: FAIL_MODE
               value: "false"

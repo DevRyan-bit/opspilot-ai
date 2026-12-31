@@ -21,7 +21,7 @@ echo "Required files:"
 for f in .env.example docker-compose.yml backend/requirements.txt frontend/package.json; do
   [ -f "$f" ] && echo "[OK] $f" || echo "[MISSING] $f"
 done
-[ -f .env ] || echo "[INFO] .env not found; run ./scripts/setup.sh or cp .env.example .env"
+[ -f .env ] || echo "[INFO] .env not found; run ./scripts/ensure-env.sh"
 echo "---"
 echo "Summary: $ok checks passed, $warn missing/recommended items."
 exit 0

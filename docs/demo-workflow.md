@@ -4,7 +4,7 @@ This document describes the reproducible demonstration workflow for OpsPilot AI.
 
 ## Prerequisites
 - Docker and Docker Compose installed and running
-- Repository cloned, `.env` created (`cp .env.example .env`, set strong secrets)
+- Repository cloned, `.env` created (`./scripts/ensure-env.sh`)
 - Optional: Ollama running with a local model for AI inference (fallback works without it)
 
 ## 1. Start the Platform
@@ -59,14 +59,13 @@ Record deployment in **Deployments** page/API (application, environment, image t
 ```bash
 # enable failure mode on sample app
 FAIL_MODE=true docker compose up -d sample-app
-# or: docker compose stop sample-app && FAIL_MODE=true docker compose up -d sample-app
-curl http://localhost:8081/health  # returns unhealthy payload
+curl http://localhost:8081/health  # returns 503
 ```
 Alternative: use **Incidents → Simulate Failure** in UI to create a demonstration incident record.
 
 ## 9. Detect Failure, Generate Incident, Analyze
-- Create incident (manual or via simulation) with logs/context: `connection refused / healthcheck failed` etc.
-- In **Incidents**, click **AI Analyze** or use **OpsPilot Copilot** with pasted logs.
+- Within about a minute an incident opens by itself in **Incidents**, with the service's logs and an AI diagnosis.
+- To analyze anything else, use **OpsPilot Copilot** with pasted logs.
 - Copilot returns likely cause, evidence, recommendations, and confidence using Ollama (if available) or deterministic fallback. Output is advisory only.
 
 ## 10. Restore and Verify Recovery
@@ -74,7 +73,7 @@ Alternative: use **Incidents → Simulate Failure** in UI to create a demonstrat
 FAIL_MODE=false docker compose up -d sample-app
 curl http://localhost:8081/health  # expect ok
 ```
-- Mark incident acknowledged/resolved in UI.
+- The incident resolves itself once the health check passes.
 - Record successful deployment/rollback history as appropriate.
 - Confirm recovery in dashboard/monitoring views.
 

@@ -1,4 +1,5 @@
 import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -6,12 +7,13 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
-os.environ.setdefault("SECRET_KEY", "test-secret-key-for-tests")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-tests-only-0123456789")
+os.environ["REDIS_URL"] = "redis://127.0.0.1:1/0"  # nothing listens here: tests use the in-memory fallback
 
+import app.models  # noqa: F401,E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
-import app.models  # noqa: F401,E402
 
 engine = create_engine(
     os.environ["DATABASE_URL"],
@@ -43,3 +45,8 @@ def client(db):
     with TestClient(fastapi_app) as c:
         yield c
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def session_factory():
+    return TestingSessionLocal

@@ -1,13 +1,14 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
-from sqlalchemy import select
 
-from app.api.deps import get_current_user, log_activity, require_roles
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, log_activity
 from app.db.session import get_db
 from app.models.models import Deployment, User
-from app.schemas.schemas import DeploymentCreate, DeploymentOut
+from app.schemas.schemas import DeploymentCreate, DeploymentOut, DeploymentStatus
 
 router = APIRouter(prefix="/deployments", tags=["deployments"])
 
@@ -20,7 +21,7 @@ def list_deployments(limit: int = 100, db: Session = Depends(get_db), _: User = 
 
 @router.post("", response_model=DeploymentOut, status_code=201)
 def create_deployment(payload: DeploymentCreate, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    dep = Deployment(**payload.model_dump(), status="pending", started_at=datetime.now(timezone.utc))
+    dep = Deployment(**payload.model_dump(), status="pending", started_at=datetime.now(UTC))
     db.add(dep)
     db.commit()
     db.refresh(dep)
@@ -37,13 +38,13 @@ def get_deployment(deployment_id: UUID, db: Session = Depends(get_db), _: User =
 
 
 @router.post("/{deployment_id}/status", response_model=DeploymentOut)
-def update_deployment_status(deployment_id: UUID, status_value: str, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def update_deployment_status(deployment_id: UUID, status_value: DeploymentStatus, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     dep = db.get(Deployment, deployment_id)
     if not dep:
         raise HTTPException(status_code=404, detail="Deployment not found")
     dep.status = status_value
     if status_value in {"success", "failed", "rolled_back"}:
-        dep.finished_at = datetime.now(timezone.utc)
+        dep.finished_at = datetime.now(UTC)
     db.commit()
     db.refresh(dep)
     log_activity(db, user.id, "deployment.status", "deployment", dep.id, details={"status": status_value}, ip=request.client.host if request.client else None)
@@ -51,24 +52,40 @@ def update_deployment_status(deployment_id: UUID, status_value: str, request: Re
 
 
 @router.post("/{deployment_id}/rollback", response_model=DeploymentOut)
-def rollback_deployment(deployment_id: UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "developer"))):
+def rollback_deployment(deployment_id: UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     dep = db.get(Deployment, deployment_id)
     if not dep:
         raise HTTPException(status_code=404, detail="Deployment not found")
-    # Safe rollback record: mark rolled_back and create a rollback deployment entry for history
+    if dep.status == "rolled_back":
+        raise HTTPException(status_code=409, detail="Deployment is already rolled back")
+    previous = db.scalars(
+        select(Deployment)
+        .where(
+            Deployment.application_id == dep.application_id,
+            Deployment.environment == dep.environment,
+            Deployment.status == "success",
+            Deployment.created_at < dep.created_at,
+            Deployment.image_tag.is_not(None),
+            Deployment.image_tag != dep.image_tag,
+        )
+        .order_by(Deployment.created_at.desc())
+        .limit(1)
+    ).first()
+    if not previous:
+        raise HTTPException(status_code=409, detail="No earlier successful deployment with a different image to roll back to")
+    # Recorded as pending: whatever performs the rollout reports the outcome through /status.
+    now = datetime.now(UTC)
     dep.status = "rolled_back"
-    dep.finished_at = datetime.now(timezone.utc)
+    dep.finished_at = now
     rollback = Deployment(
         application_id=dep.application_id,
-        pipeline_run_id=dep.pipeline_run_id,
         environment=dep.environment,
-        status="success",
-        image_tag=dep.image_tag,
-        version=f"rollback-of-{dep.id}",
+        status="pending",
+        image_tag=previous.image_tag,
+        version=previous.version,
         strategy=dep.strategy,
-        details={"rollback_of": str(dep.id), "note": "Rollback recorded; actual runtime rollback executed by deployment target/workflow when configured."},
-        started_at=datetime.now(timezone.utc),
-        finished_at=datetime.now(timezone.utc),
+        details={"rollback_of": str(dep.id), "restores": str(previous.id)},
+        started_at=now,
     )
     db.add(rollback)
     db.commit()

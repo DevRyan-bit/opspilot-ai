@@ -1,41 +1,25 @@
 # CI/CD Documentation
 
-## Workflows
-- **GitHub Actions**: `.github/workflows/ci.yml`, `.github/workflows/cd.yml`
-- **GitLab CI**: `.gitlab-ci.yml`
+## Continuous integration
+`.github/workflows/ci.yml` runs on pushes to `main`/`master` and on every pull request. Every job must pass.
 
-## CI Pipeline Stages/Jobs
-1. **Lint/Format checks**: Ruff (backend/ai-engine), ESLint (frontend) where configured.
-2. **Tests**: Backend pytest, frontend build/test steps, AI engine tests (progressively enforced).
-3. **Security**: Gitleaks secret scan, Trivy filesystem scan, Bandit for Python; dependency audit steps.
-4. **Build**: Docker image builds for backend, frontend, ai-engine, sample-app; image tagging via workflow inputs/variables.
-5. **Deploy (template/manual)**: Local docker-compose or Kubernetes-local targets with explicit triggers.
-6. **Verify**: Post-deploy health checks (HTTP `/health` endpoints) and rollback hooks.
+| Job | Checks |
+|---|---|
+| python | Ruff (including security rules), pytest, pip-audit, for backend and ai-engine |
+| migrations | Migrates an empty PostgreSQL, checks models match, downgrades and upgrades again |
+| frontend | ESLint, Vitest, type check and build, npm audit |
+| security | Gitleaks on the full history, Trivy on Dockerfiles and Kubernetes manifests |
+| images | Builds each image; fails on high or critical vulnerabilities that have a fix |
+| e2e | Starts the stack, breaks the sample app, and checks the incident opens and resolves |
 
-## Sample Application Lifecycle
-`sample-app/` provides a deployable FastAPI service with `/health`, `/metrics`, and a controlled failure mode (`FAIL_MODE=true`) for incident demonstration. CI builds its image (`opspilot-sample-app:<tag>`) and deployment workflows can target Docker Compose or local Kubernetes.
+`.gitlab-ci.yml` runs the core checks for a GitLab mirror; it has no migration, end-to-end or image-scan job.
 
-## Pipeline Status Integration
-- Platform records pipeline definitions and runs via `/api/v1/pipelines` and `/api/v1/pipelines/runs`.
-- CI systems can post run/stage updates to backend APIs (authenticated) to reflect status/log references in the dashboard.
+Third-party actions are pinned to commits, because a tag can be moved to different code.
 
-## Secrets and Environment
-- Store registry credentials, tokens, and environment secrets in GitHub/GitLab secret stores (never in repo).
-- Document required secrets in `.env.example` and workflow comments; use least privilege.
-- No secrets are printed in logs.
+## Dependencies
+Edit `requirements.in`, then run `./scripts/lock.sh --upgrade` (needs `pip install pip-tools`) to refresh the pinned `requirements.txt` files.
 
-## Rollback
-- Deployment history and rollback records are maintained by backend (`/api/v1/deployments/{id}/rollback`).
-- Runtime rollback execution depends on target:
-  - **Docker Compose**: redeploy previous image tag and verify health.
-  - **Kubernetes**: `kubectl rollout undo` / Helm rollback to previous revision.
-- Workflows include rollback hooks/placeholders to be wired to target environments with explicit authorization.
+## Continuous delivery
+Not implemented yet. `.github/workflows/cd.yml` is a manual template that builds images and starts the sample app on the temporary CI runner. The next step is to push images tagged by commit to a registry, deploy them with Helm, run a smoke test, and roll back if it fails.
 
-## Running Locally
-```bash
-# simulate CI steps locally
-make lint
-make test
-./scripts/security-scan.sh
-docker build -t opspilot-sample-app:local ./sample-app
-```
+`POST /api/v1/deployments/{id}/rollback` finds the previous successful image for the same application and environment and records a pending deployment of it. Whatever performs the rollout reports the result to `/status`.

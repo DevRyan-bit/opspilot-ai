@@ -3,12 +3,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 echo "[migrate] Running database migrations..."
-if [ -x backend/.venv/bin/alembic ]; then
-  (cd backend && PYTHONPATH=. .venv/bin/alembic upgrade head)
-elif command -v alembic >/dev/null 2>&1; then
-  (cd backend && PYTHONPATH=. alembic upgrade head)
+if docker compose ps --status running --services 2>/dev/null | grep -qx postgres; then
+  docker compose run --rm migrate
 else
-  echo "Alembic not available. Install backend dependencies (./scripts/setup.sh) or run inside backend container."
-  exit 1
+  (cd backend && .venv/bin/python -m app.db.migrate)
 fi
 echo "[migrate] Done."

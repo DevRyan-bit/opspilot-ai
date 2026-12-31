@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, log_activity
 from app.db.session import get_db
@@ -44,8 +45,10 @@ def update_incident(incident_id: UUID, payload: IncidentUpdate, request: Request
     data = payload.model_dump(exclude_unset=True)
     status_val = data.get("status")
     for k, v in data.items():
+        if v is None and k in {"title", "severity", "status"}:
+            continue
         setattr(inc, k, v)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if status_val == "acknowledged" and not inc.acknowledged_at:
         inc.acknowledged_at = now
     if status_val == "resolved" and not inc.resolved_at:

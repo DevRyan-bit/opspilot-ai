@@ -35,7 +35,7 @@ export function Dashboard() {
               <BarChart data={chart}><CartesianGrid stroke="#374151" /><XAxis dataKey="name" stroke="#9ca3af"/><YAxis stroke="#9ca3af"/><Tooltip/><Bar dataKey="value" fill="#3b82f6" /></BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-xs text-gray-500 mt-2">Data source: {data?.data_source}. Infrastructure metrics require connected Prometheus/Grafana stack.</p>
+          <p className="text-xs text-gray-500 mt-2">Data source: {data?.data_source}.</p>
         </div>
         <div className="card">
           <h2 className="font-semibold mb-2">Infrastructure Health</h2>

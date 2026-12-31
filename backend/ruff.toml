@@ -1,0 +1,15 @@
+target-version = "py314"
+line-length = 140
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "BLE"]
+ignore = [
+  "B008", # FastAPI declares dependencies as call defaults
+  "E501", # long signatures are fine
+]
+
+[lint.per-file-ignores]
+"app/tests/*" = ["S", "E402"]
+"app/models/__init__.py" = ["F401"]
+"app/core/config.py" = ["S105"] # development defaults; rejected when APP_ENV=production
+"app/schemas/schemas.py" = ["S105"]

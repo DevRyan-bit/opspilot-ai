@@ -1,18 +1,19 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.models import Application, Deployment, Incident, PipelineRun, SecurityScan, User
+from app.services import observability
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
 
 
 @router.get("/summary")
 def monitoring_summary(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    # Real data from backend DB; external Prometheus/Grafana integration enriched in Phase 6.
     total_apps = db.scalar(select(func.count()).select_from(Application)) or 0
     successful = db.scalar(select(func.count()).select_from(Deployment).where(Deployment.status == "success")) or 0
     failed = db.scalar(select(func.count()).select_from(Deployment).where(Deployment.status == "failed")) or 0
@@ -25,7 +26,7 @@ def monitoring_summary(db: Session = Depends(get_db), _: User = Depends(get_curr
 
     return {
         "source": "backend_db",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "totals": {
             "applications": total_apps,
             "deployments_success": successful,
@@ -33,10 +34,7 @@ def monitoring_summary(db: Session = Depends(get_db), _: User = Depends(get_curr
             "deployment_success_rate_pct": success_rate,
             "active_incidents": active_incidents,
         },
-        "infrastructure": {
-            "connected": False,
-            "note": "Prometheus/Grafana metrics integration provided in monitoring stack; use /monitoring/metrics endpoints when configured.",
-        },
+        "infrastructure": observability.infrastructure_health(),
         "recent_pipeline_runs": [
             {"id": str(r.id), "status": r.status, "branch": r.branch, "commit_sha": r.commit_sha, "created_at": r.created_at.isoformat() if r.created_at else None}
             for r in recent_pipelines
@@ -54,4 +52,5 @@ def monitoring_summary(db: Session = Depends(get_db), _: User = Depends(get_curr
 
 @router.get("/health")
 def monitoring_health(_: User = Depends(get_current_user)):
-    return {"status": "ok", "providers": {"prometheus": "configured", "loki": "configured", "alertmanager": "configured"}}
+    providers = observability.provider_status()
+    return {"status": "ok" if all(v == "up" for v in providers.values()) else "degraded", "providers": providers}

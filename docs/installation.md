@@ -4,9 +4,8 @@
 ```bash
 git clone <repository-url> opspilot-ai
 cd opspilot-ai
-cp .env.example .env
+./scripts/ensure-env.sh   # creates .env with random secrets
 ```
-Edit `.env` to set strong values for `SECRET_KEY`, database credentials, and any environment-specific URLs.
 
 ## 2. Validate Environment
 ```bash
@@ -40,9 +39,9 @@ cd frontend && npm run dev
 
 ## 5. Initialize Database
 ```bash
-./scripts/migrate.sh   # Alembic migrations (when DB reachable)
-make seed              # optional demo/admin seed
+make seed              # optional: creates an admin and prints its password
 ```
+Migrations run automatically before the backend starts.
 
 ## 6. Verify
 ```bash

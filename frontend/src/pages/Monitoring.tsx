@@ -7,8 +7,12 @@ export function Monitoring() {
   const [health, setHealth] = useState<any>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    Promise.all([api.get("/monitoring/summary"), api.get("/monitoring/health")]).then(([s,h])=>{setData(s); setHealth(h);}).catch(e=>setError(e.message));
+    const load = () => Promise.all([api.get("/monitoring/summary"), api.get("/monitoring/health")]).then(([s,h])=>{setData(s); setHealth(h); setError("");}).catch(e=>setError(e.message));
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
   }, []);
+  const infra = data?.infrastructure;
   return (
     <Page title="Infrastructure Monitoring">
       {error && <ErrorMsg message={error} />}
@@ -16,19 +20,16 @@ export function Monitoring() {
         <StatCard label="Applications" value={data?.totals?.applications ?? "-"} />
         <StatCard label="Deploy Success Rate" value={data?.totals?.deployment_success_rate_pct != null ? `${data.totals.deployment_success_rate_pct}%` : "N/A"} />
         <StatCard label="Active Incidents" value={data?.totals?.active_incidents ?? "-"} />
-        <StatCard label="Monitoring Source" value={data?.source || "unknown"} hint={data?.infrastructure?.note} />
+        <StatCard label="Infrastructure" value={<Badge status={infra?.status || "unknown"} />} hint={infra?.message} />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="card">
-          <h2 className="font-semibold mb-2">Observability Stack</h2>
-          <ul className="text-sm space-y-2 text-gray-300">
-            <li>Prometheus: <span className="text-blue-400">http://localhost:9090</span> (scrapes backend, ai-engine, node-exporter, cAdvisor, sample-app)</li>
-            <li>Grafana: <span className="text-blue-400">http://localhost:3000</span> (provisioned datasources for Prometheus/Loki)</li>
-            <li>Loki/Promtail: centralized log aggregation configured for Docker/system logs</li>
-            <li>Alertmanager: <span className="text-blue-400">http://localhost:9093</span> with basic alert rules</li>
-          </ul>
-          <p className="text-xs text-gray-500 mt-3">Live CPU/memory/container/HTTP metrics are collected by Prometheus when the stack is running. This page shows backend-recorded operational data and integration status; connect the Docker Compose monitoring services for full real-time dashboards.</p>
-          {health && <div className="mt-3 text-xs text-gray-400">Provider config: {JSON.stringify(health.providers)}</div>}
+          <h2 className="font-semibold mb-2">Service Health</h2>
+          {!infra?.services?.length ? <Empty message={infra?.message || "Loading..."} /> : (
+            <ul className="text-sm space-y-2 text-gray-300">{infra.services.map((s:any)=>(<li key={s.name} className="flex justify-between border-b border-gray-800 pb-1"><span>{s.name}</span><Badge status={s.up ? "up" : "down"}/></li>))}</ul>
+          )}
+          {health && <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-400">{Object.entries<string>(health.providers).map(([name,status])=>(<span key={name}>{name} <Badge status={status}/></span>))}</div>}
+          <p className="text-xs text-gray-500 mt-3">Live from Prometheus, refreshed every 15 seconds. Dashboards: <a className="text-blue-400" href="http://localhost:3000">Grafana</a></p>
         </div>
         <div className="card">
           <h2 className="font-semibold mb-2">Recent Pipeline Runs</h2>

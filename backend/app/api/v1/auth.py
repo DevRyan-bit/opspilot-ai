@@ -1,11 +1,14 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, log_activity
-from app.core.security import create_token, decode_token, get_password_hash, verify_password
+from app.core.ratelimit import login_limiter
+from app.core.security import DUMMY_HASH, create_token, decode_token, get_password_hash, verify_password
 from app.db.session import get_db
 from app.models.models import User
 from app.schemas.schemas import LoginRequest, RefreshRequest, RegisterRequest, Token, UserOut
@@ -29,29 +32,35 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     return user
 
 
-@router.post("/login", response_model=Token)
-def login_json(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    user = db.execute(select(User).where(User.username == payload.username)).scalar_one_or_none()
-    if not user or not verify_password(payload.password, user.password_hash):
+def _login(db: Session, request: Request, username: str, password: str) -> Token:
+    ip = request.client.host if request.client else "unknown"
+    key = f"{ip}:{username.lower()}"
+    if login_limiter.blocked(key):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many failed logins; try again later")
+    user = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
+    if not verify_password(password, user.password_hash if user else DUMMY_HASH) or not user:
+        login_limiter.record_failure(key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
-    user.last_login_at = datetime.now(timezone.utc)
+    login_limiter.reset(key)
+    user.last_login_at = datetime.now(UTC)
     db.commit()
-    access = create_token(str(user.id), "access", extra={"role": user.role})
-    refresh = create_token(str(user.id), "refresh", extra={"role": user.role})
-    log_activity(db, user.id, "auth.login", "user", user.id, ip=request.client.host if request.client else None)
-    return Token(access_token=access, refresh_token=refresh)
+    log_activity(db, user.id, "auth.login", "user", user.id, ip=ip)
+    return Token(
+        access_token=create_token(str(user.id), "access", extra={"role": user.role}),
+        refresh_token=create_token(str(user.id), "refresh", extra={"role": user.role}),
+    )
+
+
+@router.post("/login", response_model=Token)
+def login_json(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    return _login(db, request, payload.username, payload.password)
 
 
 @router.post("/token", response_model=Token)
-def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.execute(select(User).where(User.username == form_data.username)).scalar_one_or_none()
-    if not user or not verify_password(form_data.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
-    access = create_token(str(user.id), "access", extra={"role": user.role})
-    refresh = create_token(str(user.id), "refresh", extra={"role": user.role})
-    return Token(access_token=access, refresh_token=refresh)
+def login_form(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    return _login(db, request, form_data.username, form_data.password)
 
 
 @router.post("/refresh", response_model=Token)
@@ -59,7 +68,10 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
     data = decode_token(payload.refresh_token)
     if not data or data.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
-    user = db.get(User, data.get("sub"))
+    try:
+        user = db.get(User, UUID(str(data.get("sub"))))
+    except ValueError:
+        user = None
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive or not found")
     access = create_token(str(user.id), "access", extra={"role": user.role})

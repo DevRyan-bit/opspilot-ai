@@ -1,7 +1,8 @@
 from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, log_activity, require_roles
 from app.core.security import get_password_hash
@@ -28,10 +29,12 @@ def update_user(user_id: UUID, payload: UserUpdate, request: Request, db: Sessio
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     data = payload.model_dump(exclude_unset=True)
-    if "password" in data and data["password"]:
-        user.password_hash = get_password_hash(data.pop("password"))
+    password = data.pop("password", None)
+    if password:
+        user.password_hash = get_password_hash(password)
     for k, v in data.items():
-        setattr(user, k, v)
+        if v is not None:
+            setattr(user, k, v)
     db.commit()
     db.refresh(user)
     log_activity(db, admin.id, "user.update", "user", user.id, details={"fields": list(payload.model_dump(exclude_unset=True).keys())}, ip=request.client.host if request.client else None)

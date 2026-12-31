@@ -19,10 +19,29 @@ OpsPilot Copilot provides advisory diagnostics for logs, deployment failures, in
 
 ## Configuration
 - `AI_PROVIDER=ollama`
-- `OLLAMA_BASE_URL=http://ollama:11434`
-- `OLLAMA_MODEL=llama3.2` (or other locally available model)
+- `OLLAMA_BASE_URL=http://host.docker.internal:11434`
+- `OLLAMA_MODEL=qwen2.5:3b` (or another model from `ollama list`)
+- `OLLAMA_TIMEOUT=60` seconds
 - `AI_FALLBACK_ENABLED=true`
 - `AI_ENGINE_URL` (backend -> ai-engine)
+
+### Reaching Ollama from the containers
+Ollama listens on 127.0.0.1 by default, which containers cannot reach. Choose one:
+
+- **Ollama on this machine:** make it listen on Docker's bridge address. Avoid `0.0.0.0`: it exposes Ollama, which has no login, to your network.
+  ```bash
+  sudo systemctl edit ollama     # add:  [Service]
+                                 #       Environment="OLLAMA_HOST=172.17.0.1"
+  sudo systemctl restart ollama
+  export OLLAMA_HOST=172.17.0.1  # so the ollama command still finds it
+  ```
+- **Ollama in Docker** (several GB): set `OLLAMA_BASE_URL=http://ollama:11434` in `.env`, then
+  ```bash
+  docker compose --profile ollama up -d
+  docker compose exec ollama ollama pull qwen2.5:3b
+  ```
+
+`curl -s localhost:8100/health` shows whether the AI engine can reach it.
 
 ## Privacy & Safety
 - Local inference preferred; no mandatory paid/external AI APIs.

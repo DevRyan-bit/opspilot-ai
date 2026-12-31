@@ -7,11 +7,11 @@
 ## Features
 - **Dashboard**: Applications, deployment success/failure/rate, pipeline activity, incidents, security summaries, and infrastructure integration status (real backend data; demo/disconnected states clearly labeled).
 - **Auth & Admin**: Registration/login, JWT access/refresh tokens, Argon2 password hashing, RBAC (admin/developer), user/activity views, protected APIs.
-- **CI/CD**: Pipeline/run tracking APIs and UI, GitHub Actions + GitLab CI configs for lint/test/build/scan/deploy/verify stages, rollback recording/hooks.
-- **Monitoring & Observability**: Prometheus, Grafana, Alertmanager, Loki, Promtail, Node Exporter, cAdvisor configs; metrics/logs/alerts integration points and provisioned dashboards.
+- **CI/CD**: Pipeline/run tracking APIs and UI, GitHub Actions + GitLab CI configs for lint/test/build/scan/deploy/verify stages, deployment and rollback records. CI checks block on failure.
+- **Monitoring & Observability**: Prometheus, Blackbox Exporter, Grafana, Alertmanager, Loki, Alloy, Node Exporter and cAdvisor. The UI shows live service health from Prometheus.
 - **DevSecOps**: Trivy, Gitleaks, Bandit, dependency audit integration/configs; scan ingestion and Security Center UI.
 - **OpsPilot Copilot**: Contextual log/failure/incident/security analysis via local Ollama when available; deterministic fallback diagnostics always available. Advisory-only recommendations.
-- **Incident Management**: Incident lifecycle (open/ack/resolved), severity/source tracking, simulation endpoint/UI, AI-assisted summaries.
+- **Incident Management**: Incident lifecycle (open/ack/resolved), severity/source tracking, opened and resolved automatically by alerts, with the failing service's logs and an AI diagnosis attached.
 - **IaC**: Local-first Docker Compose, Kubernetes manifests, Terraform Docker-provider example, Ansible local checks (no automatic cloud provisioning).
 
 ## Architecture
@@ -24,9 +24,10 @@ flowchart LR
   BE --> AI[AI Engine]
   AI --> Ollama[Ollama Local]
   AI --> Rules[Rule Fallback]
+  BE --> Loki
   BE --> Prom[Prometheus] --> Grafana[Grafana]
-  Prom --> AM[Alertmanager]
-  Promtail --> Loki[Loki] --> Grafana
+  Prom --> AM[Alertmanager] -- webhook --> BE
+  Alloy --> Loki[Loki] --> Grafana
   CI[GitHub/GitLab CI] --> Sec[Trivy/Gitleaks/Bandit]
   Sample[Sample App] --> Prom
 ```
@@ -39,7 +40,7 @@ opspilot-ai/
 ├── backend/                 # FastAPI, SQLAlchemy, Alembic, tests
 ├── ai-engine/               # Ollama + deterministic fallback service
 ├── sample-app/              # Deployable demo app with /health, /metrics, FAIL_MODE
-├── monitoring/              # Prometheus, Grafana, Loki, Promtail, Alertmanager
+├── monitoring/              # Prometheus, Grafana, Loki, Alloy, Alertmanager
 ├── infrastructure/          # Terraform, Ansible, Kubernetes manifests
 ├── security/                # Reports/output location for scans
 ├── scripts/                 # setup/validate/dev/up/down/test/migrate/clean/security
@@ -54,14 +55,13 @@ opspilot-ai/
 ## Quick Start
 ### Prerequisites
 - Docker + Docker Compose (recommended for full stack)
-- Python 3.12+ and Node.js/npm for local dev
+- Python 3.14 and Node.js 24 for local dev
 - Optional: Ollama for local AI, Trivy/Gitleaks for local scans, kubectl/Kind/Minikube for K8s
 
 ### Setup
 ```bash
 ./scripts/validate.sh
-./scripts/setup.sh          # or: make setup
-cp .env.example .env        # edit secrets/URLs as needed
+./scripts/setup.sh          # or: make setup; creates .env with random secrets
 ```
 
 ### Run (Docker Compose)
@@ -72,10 +72,7 @@ cp .env.example .env        # edit secrets/URLs as needed
 **Services:** Frontend http://localhost:5173 · Backend http://localhost:8000/docs · AI Engine http://localhost:8100/health · Sample App http://localhost:8081/health · Prometheus http://localhost:9090 · Grafana http://localhost:3000 · Alertmanager http://localhost:9093
 
 ### Database
-```bash
-./scripts/migrate.sh        # Alembic (when DB reachable)
-make seed                   # idempotent local seed/admin bootstrap
-```
+Migrations run automatically before the backend starts. `make seed` creates an admin and prints its password.
 
 ## Development Commands
 ```bash
@@ -84,19 +81,20 @@ make setup|validate|dev|up|down|logs|build|test|lint|format|migrate|seed|securit
 ./scripts/security-scan.sh  # local scans where tools installed
 ```
 
-## Testing (verified locally)
-- **Backend**: 5 pytest cases passed (health, auth register/login/me, protected auth, application CRUD, incident simulation) in `backend/.venv`.
-- **AI engine**: 6 pytest cases passed (deterministic analysis patterns, fallback behavior, health endpoint).
-- **Frontend**: production build succeeded (`vite build`).
-- **Environment validation**: `./scripts/validate.sh` reports available tooling and missing prerequisites.
-- **Docker Compose runtime**: not executed in this environment because Docker Compose plugin/`docker-compose` is unavailable (see Limitations). Configs/scripts provided for Docker-enabled environments.
+## Testing
+```bash
+./scripts/test.sh             # backend, AI engine and frontend tests, frontend build
+./tests/e2e/alert_loop.sh     # full stack: break a service, check the incident, repair it
+```
+The end-to-end test starts its own copy of the stack and deletes it afterwards. Run `./scripts/down.sh` first; both use the same ports.
 
 ## CI/CD
-- GitHub Actions: `.github/workflows/ci.yml`, `.github/workflows/cd.yml`
-- GitLab CI: `.gitlab-ci.yml`
-- Stages include lint, tests, security scans, image builds, and manual/template deploy & verification hooks. See `docs/ci-cd-documentation.md`.
+`.github/workflows/ci.yml` runs on pushes to the main branch and on pull requests: lint, tests, migrations against PostgreSQL, dependency audit, secret and configuration scans, image builds with vulnerability scans, and the end-to-end test. Any failure fails the build. `.gitlab-ci.yml` runs the core checks on GitLab.
+
+`cd.yml` is still a manual template: it does not deploy to a lasting environment. See `docs/ci-cd-documentation.md`.
 
 ## Security
+- Failed logins are rate limited; only an owner or admin can change an application; ports are published on localhost only.
 - Local secret scanning, vulnerability scanning, and Python SAST supported via Trivy/Gitleaks/Bandit and CI integrations.
 - Secure defaults: env-based secrets, non-root containers, RBAC, no unauthenticated arbitrary command execution, no secrets in logs.
 - See `docs/security-guide.md`.
@@ -117,11 +115,11 @@ Reproducible workflow (start platform → register → add sample app → CI/CD 
 - `docs/testing-report.md`, `docs/troubleshooting.md`
 - `docs/demo-workflow.md`, `docs/university-project-documentation.md`
 
-## Limitations & External Prerequisites
-- Full container stack runtime, Prometheus/Grafana live data collection, and K8s execution require Docker/Compose and/or cluster tooling in the target environment.
-- Ollama/model required only for LLM-based analysis; deterministic fallback remains functional.
-- Cloud deployment is optional, explicit, and **not claimed as tested** here; no cloud resources are created automatically.
-- Some CI jobs are intentionally tolerant (`continue-on-error`/manual) to accommodate scaffold-to-harden progression; tighten enforcement per environment baselines.
+## Limitations
+- There is no automated deployment yet. The deployments page keeps records; it does not run rollouts.
+- The Kubernetes manifests cover only the backend and sample app, and have not been run on a cluster.
+- AI diagnosis with a model needs Ollama; otherwise built-in rules answer.
+- Alloy reads the Docker socket and cAdvisor runs privileged. Use this stack on a development machine only.
 
 ## License
 MIT — see `LICENSE`.

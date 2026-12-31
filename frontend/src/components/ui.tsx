@@ -24,8 +24,8 @@ export function StatCard({ label, value, hint }: { label: string; value: React.R
 
 export function Badge({ status }: { status: string }) {
   const s = String(status || "").toLowerCase();
-  const cls = s.includes("success") || s === "ok" || s === "resolved" ? "bg-green-900/40 text-green-300" :
-    s.includes("fail") || s === "critical" || s === "open" ? "bg-red-900/40 text-red-300" :
+  const cls = s.includes("success") || s === "ok" || s === "up" || s === "resolved" ? "bg-green-900/40 text-green-300" :
+    s.includes("fail") || s === "critical" || s === "high" || s === "down" || s === "open" ? "bg-red-900/40 text-red-300" :
     s.includes("run") || s === "pending" || s === "acknowledged" || s === "warning" || s === "queued" ? "bg-amber-900/40 text-amber-300" :
     "bg-gray-800 text-gray-300";
   return <span className={`badge ${cls}`}>{String(status)}</span>;

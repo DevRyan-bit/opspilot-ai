@@ -1,40 +1,35 @@
 # Monitoring Guide
 
-## Stack Components
-- **Prometheus** (`monitoring/prometheus/prometheus.yml`): scrapes backend (`/metrics`), ai-engine (`/metrics` if exposed), node-exporter, cAdvisor, sample-app.
-- **Grafana** (`monitoring/grafana/`): provisioned Prometheus and Loki datasources; dashboard provisioning from `monitoring/grafana/dashboards/`.
-- **Loki** (`monitoring/loki/loki-config.yml`) + **Promtail** (`monitoring/promtail/promtail-config.yml`): log aggregation from Docker container logs and system logs.
-- **Alertmanager** (`monitoring/alertmanager/alertmanager.yml`): receives alerts from Prometheus rules (`monitoring/prometheus/alerts.yml`).
+## From failure to incident
+1. Prometheus calls each service's health endpoint through Blackbox Exporter every 10 seconds.
+2. After 30 seconds of failures, `ServiceUnhealthy` fires and Alertmanager calls `POST /api/v1/alerts/webhook`, authenticated with `ALERT_WEBHOOK_TOKEN`.
+3. The backend opens one incident per alert, attaches the service's last 10 minutes of logs from Loki, and adds an AI diagnosis.
+4. When the service recovers, Alertmanager reports it and the incident is resolved.
 
-## Access (local Docker Compose)
-- Prometheus: http://localhost:9090
-- Grafana: http://localhost:3000 (default admin/admin per compose env; change for non-local use)
-- Alertmanager: http://localhost:9093
-- Loki API: http://localhost:3100
+Try it:
+```bash
+FAIL_MODE=true docker compose up -d --no-deps sample-app    # incident within about a minute
+FAIL_MODE=false docker compose up -d --no-deps sample-app   # resolves itself
+```
 
-## Metrics Collected
-- Target availability (`up`) and basic alerting.
-- Node/system metrics via Node Exporter.
-- Container metrics via cAdvisor.
-- Application metrics via Prometheus client endpoints (backend `/metrics`, sample-app `/metrics`).
-- HTTP request/latency/error instrumentation can be extended in backend middleware (scaffolded endpoint available).
-
-## Dashboards
-- Provisioned dashboard JSON: `monitoring/grafana/dashboards/opspilot-overview.json` (overview panels for availability and service health; extend with PromQL for CPU/memory/latency as data flows).
+## Components
+| Component | Role | Address |
+|---|---|---|
+| Prometheus | Metrics and alert rules (`monitoring/prometheus/`) | http://localhost:9090 |
+| Alertmanager | Sends alerts to the backend | http://localhost:9093 |
+| Grafana | Dashboards; password is `GRAFANA_ADMIN_PASSWORD` in `.env` | http://localhost:3000 |
+| Loki | Log storage, kept for 7 days | http://localhost:3100 |
+| Alloy | Sends this project's container logs to Loki, labelled `service` | - |
+| Blackbox, Node Exporter, cAdvisor | Health probes, host metrics, container metrics | - |
 
 ## Alerts
-- `InstanceDown`: fires when a scrape target is down for >2m.
-- `HighContainerMemory`: demo threshold alert for sustained container memory usage.
-- Tune thresholds and receivers in `alerts.yml` and `alertmanager.yml` for your environment.
+| Alert | Fires when |
+|---|---|
+| `InstanceDown` | Prometheus cannot reach a service for 1 minute |
+| `ServiceUnhealthy` | A health endpoint fails for 30 seconds |
+| `HighErrorRate` | More than 5% of requests fail over 5 minutes |
+| `DiskAlmostFull` | Less than 5% of the host disk is free |
 
-## Frontend Integration
-- Monitoring page displays backend-recorded operational summaries and integration status via `/api/v1/monitoring/summary` and `/api/v1/monitoring/health`.
-- When the Compose observability stack is running, use Grafana for real-time infrastructure visualizations and Loki for log search.
-
-## Verification
-```bash
-docker compose up -d prometheus grafana loki promtail alertmanager node-exporter cadvisor backend sample-app
-curl http://localhost:9090/-/healthy
-curl http://localhost:3000/api/health
-```
-Confirm targets in Prometheus UI (`Status > Targets`) and dashboards in Grafana (`OpsPilot` folder).
+## Troubleshooting
+- **No logs in incidents:** Loki stops accepting logs when the disk is over 97% full. Check `docker compose logs loki`.
+- **Is everything connected?** The Monitoring page and `/api/v1/monitoring/health` show the live state of Prometheus, Loki and Alertmanager.

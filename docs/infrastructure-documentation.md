@@ -5,7 +5,7 @@ OpsPilot AI defaults to local execution with Docker Compose and open-source tool
 
 ## Docker Compose
 - Primary orchestration: `docker-compose.yml`
-- Services: postgres, redis, backend, frontend, ai-engine, sample-app, prometheus, alertmanager, grafana, loki, promtail, node-exporter, cAdvisor
+- Services: postgres, redis, backend, frontend, ai-engine, sample-app, prometheus, alertmanager, grafana, loki, alloy, blackbox, node-exporter, cAdvisor
 - Features: healthchecks, persistent volumes, service dependencies, env-based configuration
 
 ## Kubernetes (Optional, Local)

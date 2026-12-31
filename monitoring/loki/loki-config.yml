@@ -26,3 +26,15 @@ schema_config:
 
 ruler:
   alertmanager_url: http://alertmanager:9093
+
+ingester:
+  wal:
+    # The default (0.90) silently stops log ingestion on a fairly full development disk.
+    disk_full_threshold: 0.97
+
+limits_config:
+  retention_period: 168h
+
+compactor:
+  retention_enabled: true
+  delete_request_store: filesystem
