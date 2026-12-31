@@ -1,0 +1,31 @@
+{{- if .Values.tunnel.enabled }}
+{{- $ctx := dict "root" . "name" "tunnel" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "opspilot.meta" $ctx | nindent 2 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "opspilot.labels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opspilot.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "opspilot.podSecurity" 65532 | nindent 6 }}
+      containers:
+        - name: cloudflared
+          image: {{ .Values.tunnel.image }}
+          args: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ .Values.tunnel.existingSecret }}, key: token } }
+          ports: [{ name: metrics, containerPort: 2000 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: metrics }
+            periodSeconds: 5
+          resources: {{ toJson .Values.tunnel.resources }}
+          {{- include "opspilot.containerSecurity" . | nindent 10 }}
+{{- end }}

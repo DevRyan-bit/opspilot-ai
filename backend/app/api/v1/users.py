@@ -5,10 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, log_activity, require_roles
+from app.api.v1.auth import create_user
 from app.core.security import get_password_hash
 from app.db.session import get_db
 from app.models.models import User, UserActivityLog
-from app.schemas.schemas import ActivityLogOut, UserOut, UserUpdate
+from app.schemas.schemas import ActivityLogOut, UserCreate, UserOut, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -21,6 +22,13 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.get("", response_model=list[UserOut])
 def list_users(db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
     return db.execute(select(User).order_by(User.created_at.desc())).scalars().all()
+
+
+@router.post("", response_model=UserOut, status_code=201)
+def add_user(payload: UserCreate, request: Request, db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
+    user = create_user(db, payload, payload.role)
+    log_activity(db, admin.id, "user.create", "user", user.id, details={"role": user.role}, ip=request.client.host if request.client else None)
+    return user
 
 
 @router.patch("/{user_id}", response_model=UserOut)

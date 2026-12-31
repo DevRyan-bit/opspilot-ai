@@ -46,6 +46,34 @@ kubectl port-forward -n opspilot svc/opspilot-frontend 8080:80   # http://localh
 
 `./tests/e2e/deploy_rollback.sh` proves this in a temporary cluster.
 
+## First admin and new users
+In production nobody can register, so a stranger cannot claim a new install. Create the first admin, whose password is printed once:
+```bash
+kubectl exec -n opspilot deploy/opspilot-backend -- python -m app.db.seed
+```
+Add everyone else on the **Users** page. They can then connect Google, GitHub and so on in **Settings**. To let anyone register, set `ALLOW_REGISTRATION: "true"` under `backendEnv`.
+
+## Public address with Cloudflare Tunnel
+Needs a domain that is active in your Cloudflare account, and a tunnel created there.
+```bash
+read -rs TOKEN   # paste the tunnel token; it stays out of your shell history
+kubectl create secret generic cloudflare-tunnel -n opspilot --from-literal=token="$TOKEN"
+```
+Deploy with `--set tunnel.enabled=true --set backendEnv.PUBLIC_URL=https://<hostname>`. Then, in Cloudflare, open the tunnel and add a *Published application* route from that hostname to `http://opspilot-frontend.opspilot.svc.cluster.local:80`.
+
+## Backups
+PostgreSQL is dumped once a day to a separate volume, and the newest 7 are kept. This protects against mistakes and bad migrations, **not** against losing the server, so copy them elsewhere regularly:
+```bash
+kubectl cp -c backup opspilot/opspilot-postgres-0:/backups ./backups
+```
+To restore, stop the backend, load a dump, and start it again:
+```bash
+kubectl scale -n opspilot deploy/opspilot-backend --replicas=0
+kubectl exec -n opspilot opspilot-postgres-0 -c backup -- ls /backups
+kubectl exec -n opspilot opspilot-postgres-0 -c backup -- pg_restore --clean --if-exists -d opspilot /backups/<file>.dump
+kubectl scale -n opspilot deploy/opspilot-backend --replicas=1
+```
+
 ## Automatic deployment from GitHub
 When CI passes on the main branch, `cd.yml` publishes images to GitHub Container Registry, tagged with the commit. To also deploy them:
 
@@ -58,7 +86,7 @@ When CI passes on the main branch, `cd.yml` publishes images to GitHub Container
 3. Set the repository variable `DEPLOY_ENABLED` to `true`.
 4. Optional: to record deployments in OpsPilot, set the variable `OPSPILOT_URL` and the secrets `OPSPILOT_USERNAME` and `OPSPILOT_PASSWORD`.
 
-The cluster's API must be reachable from GitHub's runners. For a cluster on your own machine, use a self-hosted runner.
+The cluster's API must be reachable from GitHub's runners. Do not use a self-hosted runner with a public repository: a pull request from a stranger could run code on it.
 
 ## Rollback
 - **Kubernetes:** automatic when a deployment fails. By hand: `helm history opspilot -n opspilot`, then `helm rollback opspilot <revision> -n opspilot --wait`.

@@ -39,6 +39,10 @@ sampleApp:
 postgres:
   image: postgres:16-alpine
   storage: 1Gi
+  backup: # daily copies on a second volume; they do not survive losing the server
+    enabled: true
+    keep: 7
+    storage: 1Gi
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 512Mi }
@@ -47,6 +51,15 @@ redis:
   image: redis:8.8-alpine
   resources:
     requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 128Mi }
+
+# Publishes the site through Cloudflare Tunnel, with HTTPS and no open ports. See docs/deployment-guide.md.
+tunnel:
+  enabled: false
+  image: cloudflare/cloudflared:2026.12.2
+  existingSecret: cloudflare-tunnel # Secret with the tunnel's token in the key "token"
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
     limits: { memory: 128Mi }
 
 # Extra backend environment, e.g. PUBLIC_URL (the site's address, for social login) or PROMETHEUS_URL, LOKI_URL, ALERTMANAGER_URL for a monitoring stack in the cluster.

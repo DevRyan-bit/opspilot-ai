@@ -40,8 +40,12 @@ echo "ok: cluster ready"
 
 echo "--- release v1"
 OPSPILOT_URL= deploy v1
-curl -fsS -o /dev/null -H 'Content-Type: application/json' \
-  -d "{\"email\":\"d@example.com\",\"username\":\"$OPSPILOT_USERNAME\",\"password\":\"$OPSPILOT_PASSWORD\"}" "$API/auth/register"
+code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"email":"stranger@example.com","username":"stranger","password":"stranger-1"}' "$API/auth/register")
+[ "$code" = 403 ] || fail "a stranger could register on a new production install (status $code)"
+kubectl exec -n opspilot deploy/opspilot-backend -- \
+  env SEED_ADMIN_USERNAME="$OPSPILOT_USERNAME" SEED_ADMIN_PASSWORD="$OPSPILOT_PASSWORD" python -m app.db.seed >/dev/null
+echo "ok: strangers cannot register; admin created"
 deploy v1 >/dev/null # again, now recorded in OpsPilot
 echo "ok: v1 live and recorded"
 
@@ -73,4 +77,11 @@ print("history:", history)
 assert history == expected, f"expected {expected}"
 PY
 echo "ok: account and history kept, every outcome recorded"
+
+pg() { kubectl exec -n opspilot opspilot-postgres-0 -c backup -- sh -c "$1"; }
+pg 'rm -f /backups/*.dump' # the first one may predate the data above
+for _ in $(seq 45); do pg 'ls /backups/*.dump' >/dev/null 2>&1 && break; sleep 2; done
+restored=$(pg 'createdb restored && pg_restore -d restored /backups/*.dump && psql -d restored -tAc "select (select count(*) from users), (select count(*) from deployments)"')
+[ "$restored" = "1|5" ] || fail "restored backup has '$restored', expected 1 user and 5 deployments"
+echo "ok: backup taken and restored"
 echo "PASS"

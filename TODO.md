@@ -71,4 +71,5 @@
 - [x] Deployments are recorded in the platform
 - [ ] Connect a real cluster and run CI/CD on GitHub
 - [ ] CI reports pipeline runs and scans to the platform
-- [ ] Monitoring stack on Kubernetes; database backups; TLS
+- [x] Daily database backups, Cloudflare Tunnel (HTTPS), closed registration in production
+- [ ] Monitoring stack on Kubernetes; off-site backups

@@ -118,7 +118,7 @@ Reproducible workflow (start platform → register → add sample app → CI/CD 
 
 ## Limitations
 - Deployment is tested on temporary kind clusters only, not on a cloud cluster.
-- The Helm chart does not include the monitoring stack, and has one PostgreSQL instance without backups or TLS.
+- The Helm chart does not include the monitoring stack, and runs one PostgreSQL instance. Daily backups stay on the same server unless you copy them away.
 - The deployments page records deployments; `scripts/deploy.sh` runs them.
 - AI diagnosis with a model needs Ollama; otherwise built-in rules answer.
 - Alloy reads the Docker socket and cAdvisor runs privileged. Use this stack on a development machine only.

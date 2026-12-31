@@ -10,16 +10,31 @@ export function UsersPage() {
   const [error, setError] = useState("");
   const isAdmin = user?.role === "admin";
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    Promise.all([api.get<any[]>("/users"), api.get<any[]>("/users/activity")]).then(([u,a])=>{setUsers(u); setActivity(a);}).catch(e=>setError(e.message));
-  }, [isAdmin]);
+  function load() {
+    return Promise.all([api.get<any[]>("/users"), api.get<any[]>("/users/activity")]).then(([u,a])=>{setUsers(u); setActivity(a);}).catch(e=>setError(e.message));
+  }
+  useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+
+  async function addUser(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setError("");
+    try { await api.post("/users", Object.fromEntries(new FormData(form))); form.reset(); await load(); }
+    catch (err: any) { setError(typeof err.message === "string" ? err.message : "Could not add the user"); }
+  }
 
   if (!isAdmin) return <Page title="Users"><div className="card text-gray-400">Admin access required.</div></Page>;
 
   return (
     <Page title="User Management & Activity">
       {error && <ErrorMsg message={error} />}
+      <form onSubmit={addUser} className="card grid gap-3 md:grid-cols-5 items-end">
+        <div><label className="label" htmlFor="new-username">Username</label><input id="new-username" name="username" className="input" minLength={3} autoComplete="off" required /></div>
+        <div><label className="label" htmlFor="new-email">Email</label><input id="new-email" name="email" type="email" className="input" autoComplete="off" required /></div>
+        <div><label className="label" htmlFor="new-password">Password</label><input id="new-password" name="password" type="password" className="input" minLength={8} autoComplete="new-password" required /></div>
+        <div><label className="label" htmlFor="new-role">Role</label><select id="new-role" name="role" className="input"><option>developer</option><option>admin</option></select></div>
+        <button className="btn-primary">Add user</button>
+      </form>
       <div className="card">
         <h2 className="font-semibold mb-2">Users</h2>
         {users.length===0 ? <Empty message="No users." /> : (

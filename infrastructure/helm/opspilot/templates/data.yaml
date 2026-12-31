@@ -35,12 +35,38 @@ spec:
             - { name: data, mountPath: /var/lib/postgresql/data }
             - { name: run, mountPath: /var/run/postgresql }
             - { name: run, mountPath: /tmp }
+        {{- with .Values.postgres.backup }}
+        {{- if .enabled }}
+        - name: backup
+          image: {{ $.Values.postgres.image }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              {{- $.Files.Get "backup.sh" | nindent 14 }}
+          env:
+            - { name: KEEP, value: {{ .keep | quote }} }
+            - { name: PGHOST, value: 127.0.0.1 }
+            - { name: PGUSER, value: opspilot }
+            - { name: PGDATABASE, value: opspilot }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "opspilot.secretName" $ }}, key: POSTGRES_PASSWORD } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 256Mi } }
+          {{- include "opspilot.containerSecurity" $ | nindent 10 }}
+          volumeMounts: [{ name: backups, mountPath: /backups }]
+        {{- end }}
+        {{- end }}
       volumes: [{ name: run, emptyDir: {} }]
   volumeClaimTemplates:
     - metadata: { name: data }
       spec:
         accessModes: [ReadWriteOnce]
         resources: { requests: { storage: {{ .Values.postgres.storage }} } }
+    {{- if .Values.postgres.backup.enabled }}
+    - metadata: { name: backups }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: {{ .Values.postgres.backup.storage }} } }
+    {{- end }}
 ---
 apiVersion: v1
 kind: Service

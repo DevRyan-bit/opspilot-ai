@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILURES: int = 10
     LOGIN_WINDOW_SECONDS: int = 300
 
+    # Whether anyone can create an account. Unset: yes in development, no in production, where an admin adds users.
+    ALLOW_REGISTRATION: bool | None = None
+
     # Where users open the site. Sign-in providers send users back to PUBLIC_URL/api/v1/auth/oauth/<provider>/callback.
     PUBLIC_URL: str = "http://localhost:5173"
     # A provider is offered once both of its values are set. See docs/social-login.md.
@@ -56,6 +59,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.BACKEND_CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def registration_open(self) -> bool:
+        return self.APP_ENV != "production" if self.ALLOW_REGISTRATION is None else self.ALLOW_REGISTRATION
 
     @model_validator(mode="after")
     def reject_default_secrets(self) -> Self:

@@ -26,4 +26,4 @@ For a deployed site, set `PUBLIC_URL` to its `https://` address and register tha
 ## How accounts are matched
 - Users are recognised by the provider's permanent account ID, not by email.
 - If the email already belongs to an account, sign-in is refused. The owner signs in with their password and connects the provider in **Settings**. Joining accounts automatically would be unsafe, because registration does not verify email addresses.
-- Anyone with an account at an enabled provider can create a `developer` account, just as anyone can register with a password. As with registration, the first user becomes admin.
+- New accounts follow the registration setting. In production it is closed, so an admin adds each user, who then connects a provider in **Settings**. Where it is open, anyone with an account at an enabled provider can join as a `developer`.

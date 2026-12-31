@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { SocialLogin } from "../components/SocialLogin";
 
@@ -10,6 +11,9 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [canRegister, setCanRegister] = useState(false);
+
+  useEffect(() => { api.get<{ open: boolean }>("/auth/registration").then(r => setCanRegister(r.open)).catch(() => {}); }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +32,7 @@ export function Login() {
         <div><label className="label">Password</label><input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} required /></div>
         <button className="btn-primary w-full" disabled={loading}>{loading ? "Signing in..." : "Sign in"}</button>
         <SocialLogin />
-        <p className="text-sm text-gray-400">No account? <Link to="/register" className="text-blue-400">Register</Link></p>
+        {canRegister && <p className="text-sm text-gray-400">No account? <Link to="/register" className="text-blue-400">Register</Link></p>}
       </form>
     </div>
   );

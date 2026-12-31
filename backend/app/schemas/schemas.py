@@ -39,6 +39,10 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class RegistrationOut(BaseModel):
+    open: bool
+
+
 class OAuthProviderOut(BaseModel):
     id: str
     name: str
@@ -56,8 +60,8 @@ class UserBase(BaseModel):
     is_active: bool = True
 
 
-class UserCreate(UserBase):
-    password: str
+class UserCreate(RegisterRequest):
+    role: Role = "developer"
 
 
 class UserUpdate(BaseModel):

@@ -144,6 +144,8 @@ def _find_or_create(db: Session, provider: str, identity: Identity) -> User:
     # does Microsoft, so that would let one person into another's account. The owner connects it from Settings instead.
     if db.execute(select(User.id).where(func.lower(User.email) == identity.email.lower())).first():
         raise OAuthError("email_exists")
+    if not settings.registration_open:
+        raise OAuthError("closed")
     user = User(
         email=identity.email,
         username=_free_username(db, identity.username),

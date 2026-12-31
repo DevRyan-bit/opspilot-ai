@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   email_exists: "An account with this email already exists. Sign in with your password, then connect this provider in Settings.",
   in_use: "That account is already connected to another user.",
   already_connected: "You have already connected a different account from this provider.",
+  closed: "Registration is closed. Ask an administrator for an account, then connect this provider in Settings.",
   inactive: "This account has been deactivated.",
 };
 
